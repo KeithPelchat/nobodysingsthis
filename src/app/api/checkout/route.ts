@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     if (!check.ok) return errorJson(check.message, 422, { fields: { [check.field]: check.message } });
 
     // Don't take money we can't turn into a song.
-    const minFree = Number(process.env.MUSIC_MIN_MINUTES_FOR_CHECKOUT || "3");
+    const minFree = Number(process.env.MUSIC_MIN_MINUTES_FOR_CHECKOUT || "5");
     const budget = await checkMusicBudget().catch(() => null);
     if (budget && budget.minutesLeft < minFree) {
       await logEvent(order.id, "checkout_blocked_budget", budget);

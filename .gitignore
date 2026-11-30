@@ -43,5 +43,3 @@ next-env.d.ts
 
 # local test data
 /.data
-# placeholder until the chosen take is supplied
-/public/demos/biscuit-ham.mp3

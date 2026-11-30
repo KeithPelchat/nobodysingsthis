@@ -1,4 +1,4 @@
-# FunnySons (working name)
+# Nobody Sings This
 
 A $29 funny custom song gift. Buyers fill a short form, see AI-written lyrics free, edit them, pay with Stripe,
 and get an AI-produced song (ElevenLabs Music v2.5) on a private download page plus an email.
@@ -37,7 +37,7 @@ Landing (/) ──► Form + free lyric preview (/create) ──► Stripe Check
    Put its signing secret in `STRIPE_WEBHOOK_SECRET`.
 4. **Resend**: verify the sending domain (DNS records), set `RESEND_API_KEY`, `EMAIL_FROM`, `ALERT_EMAIL`.
 5. **ElevenLabs**: `ELEVENLABS_API_KEY`. Set `MUSIC_MINUTES_CAP` to the plan's monthly music generation minutes
-   (Creator 62) and raise it when you upgrade.
+   (Creator 62) and raise it when you upgrade. Each take is about 2.3 minutes.
 6. **Claude**: `ANTHROPIC_API_KEY`.
 7. Set `CRON_SECRET` (Vercel sends it to the daily cron) and a long `ADMIN_PASSWORD`.
 

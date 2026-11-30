@@ -29,11 +29,17 @@ export type OrderStatus =
   | "failed"
   | "refunded";
 
+/**
+ * Song shape (about 2 min 20 s): intro, verse 1, pre-chorus, chorus, verse 2,
+ * pre-chorus (repeated), short instrumental break, chorus (repeated, key change), spoken outro.
+ */
 export type Lyrics = {
   title: string;
-  verse: string[];
+  verse1: string[];
+  preChorus: string[];
   chorus: string[];
-  finalChorus: string[];
+  verse2: string[];
+  outro: string[];
 };
 
 export type Take = {
@@ -119,7 +125,7 @@ export async function rateLimit(key: string, limit: number, windowSeconds: numbe
 
 /** Hash an IP so we never store the raw address. */
 export function hashIp(ip: string): string {
-  const salt = process.env.IP_HASH_SALT || "funnysons";
+  const salt = process.env.IP_HASH_SALT || "nobodysingsthis";
   return createHash("sha256").update(salt + ip).digest("hex").slice(0, 32);
 }
 

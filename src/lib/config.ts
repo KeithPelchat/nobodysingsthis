@@ -1,11 +1,11 @@
 // Central settings. Secrets come only from environment variables (never the repo).
-// Brand values are placeholders until the name and domain are final.
+// Brand: Nobody Sings This (nobodysingsthis.com). Env vars can override for staging.
 
 export const BRAND = {
-  name: process.env.NEXT_PUBLIC_BRAND_NAME || "FunnySons",
+  name: process.env.NEXT_PUBLIC_BRAND_NAME || "Nobody Sings This",
   // Used in emails and legal pages. Set NEXT_PUBLIC_SITE_URL in Vercel.
-  siteUrl: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, ""),
-  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@example.com",
+  siteUrl: (process.env.NEXT_PUBLIC_SITE_URL || "https://nobodysingsthis.com").replace(/\/$/, ""),
+  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@nobodysingsthis.com",
 };
 
 export const PRICE_CENTS = 2900;
@@ -112,14 +112,26 @@ export const STYLES: Record<
 
 export const STYLE_KEYS = Object.keys(STYLES) as StyleKey[];
 
-/** Section lengths (ms) that land the song at about 78 seconds. */
+/** Section lengths (ms). Total 140 s (2:20), inside the "up to 2.5 minutes" promise. */
 export const SECTION_MS = {
   intro: 6000,
-  verse: 20000,
-  chorus: 18000,
-  break: 12000,
-  finalChorus: 22000,
+  verse: 22000,
+  preChorus: 10000,
+  chorus: 24000,
+  break: 8000,
+  finalChorus: 26000,
+  outro: 12000,
 };
+
+/** Minutes of music in one take (verse and pre-chorus each play twice). */
+export const SONG_MINUTES =
+  (SECTION_MS.intro + 2 * SECTION_MS.verse + 2 * SECTION_MS.preChorus + SECTION_MS.chorus + SECTION_MS.break +
+    SECTION_MS.finalChorus + SECTION_MS.outro) /
+  60000;
+
+/** Lines per section the lyric writer aims for, and the max a buyer can keep. */
+export const SECTION_LINES = { verse: 4, preChorus: 2, chorus: 6, outro: 2 };
+export const MAX_LINES_PER_SECTION = 8;
 
 export function isProduction(): boolean {
   return process.env.VERCEL_ENV === "production";

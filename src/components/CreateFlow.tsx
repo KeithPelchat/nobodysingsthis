@@ -4,7 +4,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { readUtm } from "./UtmCapture";
 
-type Lyrics = { title: string; verse: string[]; chorus: string[]; finalChorus: string[] };
+type Lyrics = { title: string; verse1: string[]; preChorus: string[]; chorus: string[]; verse2: string[]; outro: string[] };
+type EditState = { title: string; verse1: string; preChorus: string; chorus: string; verse2: string; outro: string };
+const SECTIONS = [
+  { key: "verse1", label: "Verse 1" },
+  { key: "preChorus", label: "Pre-chorus (sung twice)" },
+  { key: "chorus", label: "Chorus (sung twice)" },
+  { key: "verse2", label: "Verse 2" },
+  { key: "outro", label: "Spoken outro" },
+] as const;
 type Draft = {
   token: string;
   status: string;
@@ -54,7 +62,7 @@ export default function CreateFlow({
   const [banner, setBanner] = useState("");
   const [busy, setBusy] = useState<"" | "lyrics" | "regen" | "save" | "pay">("");
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [edit, setEdit] = useState<{ title: string; verse: string; chorus: string; finalChorus: string } | null>(null);
+  const [edit, setEdit] = useState<EditState | null>(null);
   const [dirty, setDirty] = useState(false);
   const [loadingLine, setLoadingLine] = useState(0);
 
@@ -254,39 +262,26 @@ export default function CreateFlow({
               setDirty(true);
             }}
           />
-          <LyricField
-            label="Verse"
-            id="verse"
-            value={edit.verse}
-            error={errors.verse}
-            onChange={(v) => {
-              setEdit({ ...edit, verse: v });
-              setDirty(true);
-            }}
-          />
-          <LyricField
-            label="Chorus"
-            id="chorus"
-            value={edit.chorus}
-            error={errors.chorus}
-            onChange={(v) => {
-              setEdit({ ...edit, chorus: v });
-              setDirty(true);
-            }}
-          />
-          <div className="my-3 rounded-xl bg-sun/30 px-3 py-2 text-center text-sm font-semibold">
-            🎸 {draft.breakLabel} (instrumental)
-          </div>
-          <LyricField
-            label="Final chorus"
-            id="finalChorus"
-            value={edit.finalChorus}
-            error={errors.finalChorus}
-            onChange={(v) => {
-              setEdit({ ...edit, finalChorus: v });
-              setDirty(true);
-            }}
-          />
+          {SECTIONS.map((sec) => (
+            <div key={sec.key}>
+              {sec.key === "outro" && (
+                <div className="my-3 rounded-xl bg-sun/30 px-3 py-2 text-center text-sm font-semibold">
+                  🎸 {draft.breakLabel}, then the final chorus again
+                </div>
+              )}
+              <LyricField
+                label={sec.label}
+                id={sec.key}
+                rows={sec.key === "outro" ? 2 : 4}
+                value={edit[sec.key]}
+                error={errors[sec.key]}
+                onChange={(v) => {
+                  setEdit({ ...edit, [sec.key]: v });
+                  setDirty(true);
+                }}
+              />
+            </div>
+          ))}
           {dirty && (
             <button type="button" onClick={saveEdits} disabled={working} className="btn-secondary mt-2 w-full">
               {busy === "save" ? "Checking…" : "Save my edits"}
@@ -313,7 +308,7 @@ export default function CreateFlow({
         <div className="mt-8 rounded-3xl bg-ink p-5 text-cream">
           <p className="font-display text-2xl font-bold">Love it? Make it a song.</p>
           <ul className="mt-2 space-y-1 text-sm opacity-90">
-            <li>🎧 Produced and sung in about 75 seconds of music</li>
+            <li>🎧 A full produced song, up to 2.5 minutes long</li>
             <li>📩 MP3 + lyrics, emailed to you in minutes</li>
             <li>🔁 One free re-roll if you want a new take</li>
           </ul>
@@ -489,12 +484,26 @@ export default function CreateFlow({
 
 // ---------- helpers ----------
 
-function toEdit(l: Lyrics) {
-  return { title: l.title, verse: l.verse.join("\n"), chorus: l.chorus.join("\n"), finalChorus: l.finalChorus.join("\n") };
+function toEdit(l: Lyrics): EditState {
+  return {
+    title: l.title,
+    verse1: l.verse1.join("\n"),
+    preChorus: l.preChorus.join("\n"),
+    chorus: l.chorus.join("\n"),
+    verse2: l.verse2.join("\n"),
+    outro: l.outro.join("\n"),
+  };
 }
-function fromEdit(e: { title: string; verse: string; chorus: string; finalChorus: string }): Lyrics {
+function fromEdit(e: EditState): Lyrics {
   const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
-  return { title: e.title.trim(), verse: lines(e.verse), chorus: lines(e.chorus), finalChorus: lines(e.finalChorus) };
+  return {
+    title: e.title.trim(),
+    verse1: lines(e.verse1),
+    preChorus: lines(e.preChorus),
+    chorus: lines(e.chorus),
+    verse2: lines(e.verse2),
+    outro: lines(e.outro),
+  };
 }
 /** The server numbers details after dropping blanks; map back to the box the buyer typed in. */
 function remapDetailErrors(fields: Record<string, string>, details: string[]) {

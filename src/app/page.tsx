@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { BRAND } from "@/lib/config";
 import DemoPlayer from "@/components/DemoPlayer";
+import LyricsSheet from "@/components/LyricsSheet";
+import { DEMO_LYRICS } from "@/lib/demoLyrics";
 
 const FAQ = [
   {
@@ -36,9 +38,10 @@ const STEPS = [
 ];
 
 const SAMPLES = [
-  { src: "/demos/country.mp3", label: "Country, female vocal" },
+  { src: "/demos/power-ballad.mp3", label: "80s power ballad, male vocal" },
+  { src: "/demos/country.mp3", label: "Upbeat country, female vocal" },
   { src: "/demos/pop-punk.mp3", label: "Emo pop-punk band" },
-  { src: "/demos/diva-ballad.mp3", label: "Diva power ballad" },
+  { src: "/demos/diva-ballad.mp3", label: "Diva power ballad, female vocal" },
 ];
 
 export default function Home() {
@@ -59,14 +62,20 @@ export default function Home() {
         </p>
 
         <div className="mx-auto mt-7 max-w-md rounded-3xl border-2 border-ink bg-card p-4 text-left shadow-[0_6px_0_var(--ink)]">
-          <p className="text-sm font-semibold text-muted">Real example · 80s power ballad</p>
-          <p className="font-display mt-1 text-xl font-bold">&ldquo;Biscuit Ate the Christmas Ham&rdquo; 🐶🍖</p>
+          <p className="text-sm font-semibold text-muted">Real example · modern country · 2:20</p>
+          <p className="font-display mt-1 text-xl font-bold">&ldquo;{DEMO_LYRICS.title}&rdquo; 🐶🍖</p>
           <p className="mt-1 text-sm text-muted">
             Details given: the dog jumped on the counter and ate the whole Christmas ham.
           </p>
           <div className="mt-3">
-            <DemoPlayer src="/demos/biscuit-ham.mp3" label="Play the Biscuit demo" />
+            <DemoPlayer src="/demos/biscuit-country.mp3" label="Play the Biscuit demo" />
           </div>
+          <details className="mt-4 border-t border-line pt-3">
+            <summary className="cursor-pointer text-sm font-bold text-pink-dark">Read the lyrics</summary>
+            <div className="mt-3 text-sm">
+              <LyricsSheet lyrics={DEMO_LYRICS} breakLabel="Guitar break" />
+            </div>
+          </details>
         </div>
 
         <div className="mt-8 flex flex-col items-center gap-3">
@@ -105,7 +114,7 @@ export default function Home() {
         <h2 id="styles" className="font-display text-center text-3xl font-bold">
           Same story, different styles
         </h2>
-        <p className="mt-2 text-center text-muted">Pick the style that fits them best.</p>
+        <p className="mt-2 text-center text-muted">The same Biscuit story in 4 more styles (short versions). Pick the one that fits them best.</p>
         <div className="mt-6 grid gap-3">
           {SAMPLES.map((s) => (
             <div key={s.src} className="rounded-2xl border border-line bg-card p-4">
@@ -124,7 +133,7 @@ export default function Home() {
         <div className="mx-auto mt-6 max-w-sm rounded-3xl border-2 border-ink bg-card p-6 shadow-[0_6px_0_var(--ink)]">
           <p className="font-display text-5xl font-bold">$29</p>
           <ul className="mt-4 space-y-2 text-left">
-            <li>✅ A custom song about 75 seconds long</li>
+            <li>✅ A full custom song, up to 2.5 minutes</li>
             <li>✅ MP3 download plus the lyrics</li>
             <li>✅ Free lyric preview before you pay</li>
             <li>✅ One free re-roll if you want a new take</li>

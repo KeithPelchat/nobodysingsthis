@@ -7,9 +7,11 @@ import { MAX_LYRIC_REGENS, STYLES, type StyleKey } from "./config";
 export function lyricsFields(l: Lyrics): Record<string, string> {
   return {
     title: l.title,
-    verse: l.verse.join("\n"),
+    verse1: l.verse1.join("\n"),
+    preChorus: l.preChorus.join("\n"),
     chorus: l.chorus.join("\n"),
-    finalChorus: l.finalChorus.join("\n"),
+    verse2: l.verse2.join("\n"),
+    outro: l.outro.join("\n"),
   };
 }
 

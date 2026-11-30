@@ -85,8 +85,8 @@ const outbox = () =>
 // ---------- AC1 / AC2: landing page ----------
 {
   const html = await (await fetch(BASE + "/")).text();
-  check(1, "Landing has headline, demo player and Make my song", /funny custom song/i.test(html) && html.includes("biscuit-ham.mp3") && html.includes("Make my song"));
-  const demo = await fetch(BASE + "/demos/biscuit-ham.mp3");
+  check(1, "Landing has headline, demo player and Make my song", /funny custom song/i.test(html) && html.includes("power-ballad.mp3") && html.includes("Make my song"));
+  const demo = await fetch(BASE + "/demos/power-ballad.mp3");
   check(1, "Demo audio is served", demo.ok && demo.headers.get("content-type")?.includes("audio"), demo.headers.get("content-type"));
   check(2, "States songs are made by AI", html.includes("Songs are written and sung by AI."));
   check(2, "No countdown timer or reviews section", !/countdown|testimonial|reviews|★★★★★/i.test(html));
@@ -129,7 +129,7 @@ const t0 = Date.now();
 const created = await api("/api/lyrics", { method: "POST", body: form({ utm }) });
 const ms = Date.now() - t0;
 const d = created.data;
-check(5, "Lyrics returned in verse/chorus/final chorus shape", created.status === 200 && d?.lyrics?.verse?.length && d.lyrics.chorus?.length && d.lyrics.finalChorus?.length && d.breakLabel, `${ms} ms in mock mode`);
+check(5, "Lyrics returned in verse/pre-chorus/chorus/verse/outro shape", created.status === 200 && d?.lyrics?.verse1?.length && d.lyrics.preChorus?.length && d.lyrics.chorus?.length && d.lyrics.verse2?.length && d.lyrics.outro?.length && d.breakLabel, `${ms} ms in mock mode`);
 const token = d.token;
 check(15, "Token is long and random (256-bit)", /^[A-Za-z0-9_-]{43}$/.test(token));
 
@@ -146,8 +146,8 @@ for (let i = 1; i <= 3; i++) {
   const r = await api("/api/lyrics", { method: "PUT", body: { token, lyrics: edited } });
   const o = await order(token);
   check(6, "Hand edits are saved", r.status === 200 && o.lyrics.title === "Biscuit, You Ham Thief" && o.lyrics_edited === true);
-  const blocked = await api("/api/lyrics", { method: "PUT", body: { token, lyrics: { ...edited, verse: ["Biscuit sounds like Mariah Carey", ...edited.verse.slice(1)] } } });
-  const blocked2 = await api("/api/lyrics", { method: "PUT", body: { token, lyrics: { ...edited, verse: ["We all got high on cocaine", ...edited.verse.slice(1)] } } });
+  const blocked = await api("/api/lyrics", { method: "PUT", body: { token, lyrics: { ...edited, verse1: ["Biscuit sounds like Mariah Carey", ...edited.verse1.slice(1)] } } });
+  const blocked2 = await api("/api/lyrics", { method: "PUT", body: { token, lyrics: { ...edited, verse2: ["We all got high on cocaine", ...edited.verse2.slice(1)] } } });
   const o2 = await order(token);
   check(7, "Hand-edited lyrics with an artist or drugs are blocked", blocked.status === 422 && blocked2.status === 422 && o2.lyrics.title === "Biscuit, You Ham Thief");
 }
@@ -191,7 +191,7 @@ for (let i = 1; i <= 3; i++) {
   check(10, "Song MP3 streams from the download page", audio.ok && audio.headers.get("content-type") === "audio/mpeg" && buf.length > 100000, `${buf.length} bytes`);
   const dl = await fetch(`${BASE}/api/song/${token}/audio/0?download=1`);
   check(10, "MP3 download has an attachment filename", /attachment; filename=/.test(dl.headers.get("content-disposition") || ""));
-  check(10, "Planned song length is 60 to 90 seconds", o2.music_ms_used >= 60000 && o2.music_ms_used <= 90000, `${o2.music_ms_used} ms`);
+  check(10, "Planned song length is 2 to 2.5 minutes", o2.music_ms_used >= 120000 && o2.music_ms_used <= 150000, `${o2.music_ms_used} ms`);
 }
 
 // AC12 + AC14: re-roll once, then refused

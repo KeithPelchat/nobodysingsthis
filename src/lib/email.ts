@@ -23,7 +23,7 @@ async function send(mail: Mail): Promise<void> {
     return;
   }
   if (!resend) resend = new Resend(process.env.RESEND_API_KEY);
-  const from = process.env.EMAIL_FROM || `${BRAND.name} <songs@example.com>`;
+  const from = process.env.EMAIL_FROM || `${BRAND.name} <songs@nobodysingsthis.com>`;
   const { error } = await resend.emails.send(
     { from, to: mail.to, subject: mail.subject, text: mail.text, html: mail.html, replyTo: BRAND.supportEmail },
     mail.idempotencyKey ? { idempotencyKey: mail.idempotencyKey } : undefined,

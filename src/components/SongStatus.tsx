@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { SongView } from "@/lib/songView";
+import LyricsSheet from "./LyricsSheet";
 
 const STAGES = [
   "Payment confirmed 🎉",
@@ -110,7 +111,7 @@ export default function SongStatus({ token, initial }: { token: string; initial:
       <Card>
         <p className="text-sm font-semibold text-pink-dark">Step 3 of 3</p>
         <h1 className="font-display mt-1 text-3xl font-bold">Making your song for {view.recipientName}</h1>
-        <p className="mt-2 text-muted">This usually takes 1 to 3 minutes. You can stay here; the song will appear on its own. We&apos;ll also email you the link.</p>
+        <p className="mt-2 text-muted">This usually takes 2 to 4 minutes. You can stay here; the song will appear on its own. We&apos;ll also email you the link.</p>
         <div className="mt-6" role="status" aria-live="polite">
           <div className="h-4 overflow-hidden rounded-full bg-line">
             <div className="h-4 rounded-full bg-pink transition-[width] duration-1000" style={{ width: `${pct}%` }} />
@@ -171,15 +172,11 @@ function Card({ children }: { children: React.ReactNode }) {
 
 function LyricsBlock({ view }: { view: SongView }) {
   if (!view.lyrics) return null;
-  const l = view.lyrics;
   return (
     <details className="mt-6" open={view.status === "delivered"}>
       <summary className="cursor-pointer font-bold">Lyrics</summary>
-      <div className="mt-2 space-y-3 whitespace-pre-line leading-relaxed">
-        <p><span className="text-xs font-bold uppercase text-muted">Verse</span>{"\n"}{l.verse.join("\n")}</p>
-        <p><span className="text-xs font-bold uppercase text-muted">Chorus</span>{"\n"}{l.chorus.join("\n")}</p>
-        <p className="text-sm italic text-muted">({view.breakLabel})</p>
-        <p><span className="text-xs font-bold uppercase text-muted">Final chorus</span>{"\n"}{l.finalChorus.join("\n")}</p>
+      <div className="mt-3">
+        <LyricsSheet lyrics={view.lyrics} breakLabel={view.breakLabel} />
       </div>
     </details>
   );

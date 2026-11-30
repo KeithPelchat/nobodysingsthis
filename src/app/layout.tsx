@@ -50,6 +50,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/refunds" className="underline underline-offset-4">Refund policy</Link>
               <Link href="/ai" className="underline underline-offset-4">About our AI</Link>
               <a href={`mailto:${BRAND.supportEmail}`} className="underline underline-offset-4">Contact</a>
+              <a href="https://instagram.com/nobodysingsthis" className="underline underline-offset-4" rel="noopener">
+                Instagram
+              </a>
             </nav>
             <p>© 2026 {BRAND.name}</p>
           </div>

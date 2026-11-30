@@ -1,4 +1,4 @@
--- FunnySons schema. Safe to run more than once.
+-- Nobody Sings This schema. Safe to run more than once.
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE IF NOT EXISTS orders (

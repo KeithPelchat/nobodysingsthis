@@ -21,23 +21,30 @@ export function buildCompositionPlan(lyrics: Lyrics, styleKey: StyleKey, voice: 
   const voiceDesc = voice === "female" ? "female lead vocal" : "male lead vocal";
   const base = [...style.styles, voiceDesc, "clear, easy-to-understand vocals", "polished production"];
   const negative = [...style.negative];
-  const chunk = (text: string, ms: number, extra: string[] = []): Chunk => ({
+  const chunk = (text: string, ms: number, extra: string[] = [], neg = negative): Chunk => ({
     text,
     duration_ms: ms,
     positive_styles: [...base, ...extra],
-    negative_styles: negative,
+    negative_styles: neg,
     context_adherence: "high",
   });
+  const sung = (label: string, lines: string[]) => [`[${label}]`, ...lines].join("\n");
   return {
     chunks: [
       chunk("[Intro]\n{short instrumental intro}", SECTION_MS.intro, ["instrumental intro"]),
-      chunk(["[Verse]", ...lyrics.verse].join("\n"), SECTION_MS.verse),
-      chunk(["[Chorus]", ...lyrics.chorus].join("\n"), SECTION_MS.chorus, ["big catchy chorus"]),
-      chunk(`[${style.breakLabel}]\n{instrumental, no vocals}`, SECTION_MS.break, ["instrumental"]),
-      chunk(["[Final Chorus]", ...lyrics.finalChorus].join("\n"), SECTION_MS.finalChorus, [
-        "final chorus with a key change",
-        "big ending",
-      ]),
+      chunk(sung("Verse 1", lyrics.verse1), SECTION_MS.verse),
+      chunk(sung("Pre-Chorus", lyrics.preChorus), SECTION_MS.preChorus, ["building tension"]),
+      chunk(sung("Chorus", lyrics.chorus), SECTION_MS.chorus, ["big catchy chorus"]),
+      chunk(sung("Verse 2", lyrics.verse2), SECTION_MS.verse),
+      chunk(sung("Pre-Chorus", lyrics.preChorus), SECTION_MS.preChorus, ["building tension"]),
+      chunk(`[${style.breakLabel}]\n{short instrumental, no vocals}`, SECTION_MS.break, ["instrumental"]),
+      chunk(sung("Final Chorus", lyrics.chorus), SECTION_MS.finalChorus, ["final chorus with a key change", "biggest moment of the song"]),
+      chunk(
+        ["[Spoken Outro]", "{spoken, deadpan, music fading out}", ...lyrics.outro].join("\n"),
+        SECTION_MS.outro,
+        ["spoken word outro", "music fading out"],
+        negative.filter((n) => n !== "spoken word"),
+      ),
     ],
   };
 }

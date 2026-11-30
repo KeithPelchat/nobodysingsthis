@@ -1,6 +1,6 @@
 import { db, logEvent } from "./db";
 import { alertOwner } from "./email";
-import { mockMode } from "./config";
+import { mockMode, SONG_MINUTES } from "./config";
 
 // Low-balance warning for ElevenLabs, so Keith can upgrade before orders fail.
 //
@@ -13,7 +13,7 @@ import { mockMode } from "./config";
 // Each alert is sent at most once per billing period.
 
 const CAP_MIN = () => Number(process.env.MUSIC_MINUTES_CAP || "62");
-const ALERT_MIN = () => Number(process.env.MUSIC_ALERT_MINUTES || "15");
+const ALERT_MIN = () => Number(process.env.MUSIC_ALERT_MINUTES || "20");
 const CREDIT_ALERT_FRACTION = () => Number(process.env.CREDITS_ALERT_FRACTION || "0.2");
 
 type Subscription = {
@@ -74,7 +74,7 @@ export async function checkMusicBudget(): Promise<{ minutesUsed: number; minutes
     await logEvent(null, "budget_alert", { kind: "minutes", period, used, left });
     await alertOwner("ElevenLabs music minutes running low", {
       used_this_period: `${used.toFixed(1)} of ${CAP_MIN()} min`,
-      left: `${Math.max(0, left).toFixed(1)} min (about ${Math.max(0, Math.floor(left / 1.3))} songs)`,
+      left: `${Math.max(0, left).toFixed(1)} min (about ${Math.max(0, Math.floor(left / SONG_MINUTES))} songs of ${SONG_MINUTES.toFixed(1)} min)`,
       action: "Upgrade the ElevenLabs plan before orders start failing, then raise MUSIC_MINUTES_CAP in Vercel.",
     });
   }

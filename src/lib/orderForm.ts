@@ -15,9 +15,11 @@ export const FIELD_LABELS: Record<string, string> = {
   detail2: "Funny detail 3",
   buyerEmail: "Your email",
   title: "Song title",
-  verse: "Verse",
+  verse1: "Verse 1",
+  preChorus: "Pre-chorus",
   chorus: "Chorus",
-  finalChorus: "Final chorus",
+  verse2: "Verse 2",
+  outro: "Spoken outro",
 };
 
 export const OrderFormSchema = z.object({
