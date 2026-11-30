@@ -5,15 +5,15 @@ import { mockMode, SONG_MINUTES } from "./config";
 // Low-balance warning for ElevenLabs, so Keith can upgrade before orders fail.
 //
 // Two signals:
-// 1. Music minutes: the plan's monthly music generation cap (Creator = 62 min per
+// 1. Music minutes: the plan's monthly music generation cap (Pro = 304 min per
 //    the Eleven Music terms). The API does not report music minutes, so we count
 //    the audio we generated ourselves (take_ok events) in the current period.
 // 2. Credits: GET /v1/user/subscription reports character_count / character_limit.
 //
 // Each alert is sent at most once per billing period.
 
-const CAP_MIN = () => Number(process.env.MUSIC_MINUTES_CAP || "62");
-const ALERT_MIN = () => Number(process.env.MUSIC_ALERT_MINUTES || "20");
+const CAP_MIN = () => Number(process.env.MUSIC_MINUTES_CAP || "304");
+const ALERT_MIN = () => Number(process.env.MUSIC_ALERT_MINUTES || "30");
 const CREDIT_ALERT_FRACTION = () => Number(process.env.CREDITS_ALERT_FRACTION || "0.2");
 
 type Subscription = {
