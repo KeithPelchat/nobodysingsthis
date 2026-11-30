@@ -246,6 +246,42 @@ for (let i = 1; i <= 3; i++) {
   check(13, "Forced failure: 3 attempts (1 + 2 retries), marked failed, Keith emailed", Boolean(failed) && o.attempts === 3 && (await events(o.id, "take_error")) === 3 && Boolean(alert), `attempts=${o.attempts}`);
 }
 
+// Promotion codes: 100% off and partial discounts start a song; an unexplained low amount does not
+{
+  const mk = async (name, ip) => {
+    const c = await api("/api/lyrics", { method: "POST", body: form({ recipientName: name }), ip });
+    await api("/api/checkout", { method: "POST", body: { token: c.data.token } });
+    return c.data.token;
+  };
+  const freeT = await mk("Promofree", "10.0.0.21");
+  await sendWebhook(await order(freeT), {
+    payment_status: "no_payment_required",
+    amount_total: 0,
+    amount_subtotal: 2900,
+    total_details: { amount_discount: 2900 },
+    payment_intent: null,
+  });
+  const free = await waitFor(freeT, (v) => v.status === "delivered", 20000);
+  const fo = await order(freeT);
+  check("promo", "100%-off promo code order is delivered", Boolean(free) && fo.amount_cents === 0 && fo.stripe_payment_intent === null);
+
+  const partT = await mk("Promopart", "10.0.0.22");
+  await sendWebhook(await order(partT), { amount_total: 1900, amount_subtotal: 2900, total_details: { amount_discount: 1000 } });
+  const part = await waitFor(partT, (v) => v.status === "delivered", 20000);
+  check("promo", "$10-off promo code order is delivered", Boolean(part) && (await order(partT)).amount_cents === 1900);
+
+  const badT = await mk("Promobad", "10.0.0.23");
+  await sendWebhook(await order(badT), { amount_total: 100, amount_subtotal: 2900, total_details: { amount_discount: 0 } });
+  await sleep(1500);
+  const bo = await order(badT);
+  check("promo", "Low amount with no matching discount starts nothing", ["draft", "checkout"].includes(bo.status) && bo.generations_used === 0);
+
+  const fakeFreeT = await mk("Promofake", "10.0.0.24");
+  await sendWebhook(await order(fakeFreeT), { payment_status: "unpaid", amount_total: 0, amount_subtotal: 2900, total_details: { amount_discount: 2900 } });
+  await sleep(1500);
+  check("promo", "Unpaid session starts nothing", ["draft", "checkout"].includes((await order(fakeFreeT)).status));
+}
+
 // Order log is protected
 {
   const no = await fetch(`${BASE}/api/admin/orders`);
