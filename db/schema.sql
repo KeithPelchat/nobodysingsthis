@@ -1,0 +1,67 @@
+-- FunnySons schema. Safe to run more than once.
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+CREATE TABLE IF NOT EXISTS orders (
+  id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  token              text NOT NULL UNIQUE,            -- unguessable; used for the draft API and the download link
+  status             text NOT NULL DEFAULT 'draft',   -- draft | checkout | paid | generating | delivered | failed | refunded
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  updated_at         timestamptz NOT NULL DEFAULT now(),
+  paid_at            timestamptz,
+  delivered_at       timestamptz,
+  expires_at         timestamptz,                     -- download link stops working after this
+
+  -- form choices
+  recipient_name     text NOT NULL,
+  relationship       text NOT NULL,
+  occasion           text NOT NULL,
+  tone               text NOT NULL,
+  style              text NOT NULL,
+  voice              text NOT NULL,
+  details            jsonb NOT NULL DEFAULT '[]',
+  buyer_email        text NOT NULL,
+  utm                jsonb NOT NULL DEFAULT '{}',
+
+  -- lyrics
+  lyrics             jsonb,
+  lyrics_regens      int NOT NULL DEFAULT 0,          -- regenerations after the first draft (max 3)
+  lyrics_edited      boolean NOT NULL DEFAULT false,
+
+  -- payment
+  stripe_session_id  text UNIQUE,
+  stripe_payment_intent text,
+  amount_cents       int,
+
+  -- generation
+  generations_used   int NOT NULL DEFAULT 0,          -- paid generation + re-roll; hard max 2
+  reroll_used        boolean NOT NULL DEFAULT false,
+  takes              jsonb NOT NULL DEFAULT '[]',
+  music_ms_used      int NOT NULL DEFAULT 0,          -- audio milliseconds generated (API cost proxy)
+  attempts           int NOT NULL DEFAULT 0,          -- ElevenLabs calls made, including retries
+  generating_since   timestamptz,
+  last_error         text,
+  buyer_emailed_at   timestamptz,
+  files_deleted_at   timestamptz,
+
+  CONSTRAINT generations_cap CHECK (generations_used BETWEEN 0 AND 2),
+  CONSTRAINT regen_cap CHECK (lyrics_regens BETWEEN 0 AND 3)
+);
+
+CREATE INDEX IF NOT EXISTS orders_status_idx ON orders (status);
+CREATE INDEX IF NOT EXISTS orders_pi_idx ON orders (stripe_payment_intent);
+
+CREATE TABLE IF NOT EXISTS order_events (
+  id        bigserial PRIMARY KEY,
+  order_id  uuid REFERENCES orders(id) ON DELETE CASCADE,
+  at        timestamptz NOT NULL DEFAULT now(),
+  type      text NOT NULL,
+  detail    jsonb NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS order_events_order_idx ON order_events (order_id);
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key          text NOT NULL,
+  window_start timestamptz NOT NULL,
+  count        int NOT NULL DEFAULT 0,
+  PRIMARY KEY (key, window_start)
+);

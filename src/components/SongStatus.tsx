@@ -1,0 +1,186 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { SongView } from "@/lib/songView";
+
+const STAGES = [
+  "Payment confirmed 🎉",
+  "Tuning the instruments…",
+  "The singer is warming up…",
+  "Recording your verse…",
+  "Laying down that chorus…",
+  "Mixing and mastering…",
+  "Almost there…",
+];
+
+export default function SongStatus({ token, initial }: { token: string; initial: SongView }) {
+  const [view, setView] = useState<SongView>(initial);
+  const [elapsed, setElapsed] = useState(0);
+  const [rerollMsg, setRerollMsg] = useState("");
+  const [rerollBusy, setRerollBusy] = useState(false);
+  const started = useRef(0);
+
+  const active = view.status === "waiting_payment" || view.status === "generating" || view.rerolling;
+
+  // Poll while something is in progress; switch to the player without a reload.
+  useEffect(() => {
+    if (!active) return;
+    if (!started.current) started.current = Date.now();
+    const tick = setInterval(() => setElapsed(Math.floor((Date.now() - started.current) / 1000)), 1000);
+    const poll = setInterval(async () => {
+      try {
+        const r = await fetch(`/api/song/${token}/status`, { cache: "no-store" });
+        if (r.ok) setView(await r.json());
+      } catch {
+        /* try again next tick */
+      }
+    }, 4000);
+    return () => {
+      clearInterval(tick);
+      clearInterval(poll);
+    };
+  }, [active, token]);
+
+  async function reroll() {
+    setRerollBusy(true);
+    setRerollMsg("");
+    try {
+      const r = await fetch(`/api/song/${token}/reroll`, { method: "POST" });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setRerollMsg(data.error || "Couldn't start the re-roll.");
+        setView((v) => ({ ...v, canReroll: false }));
+      } else {
+        setView((v) => ({ ...v, canReroll: false, rerolling: true }));
+        started.current = Date.now();
+      }
+    } finally {
+      setRerollBusy(false);
+    }
+  }
+
+  if (view.status === "expired") {
+    return (
+      <Card>
+        <h1 className="font-display text-3xl font-bold">This link has expired</h1>
+        <p className="mt-2 text-muted">Song links last 30 days. If you need your song again, reply to your delivery email.</p>
+      </Card>
+    );
+  }
+
+  if (view.status === "draft") {
+    return (
+      <Card>
+        <h1 className="font-display text-3xl font-bold">This song isn&apos;t paid for yet</h1>
+        <a className="btn-primary mt-4" href={`/create?draft=${token}`}>
+          Back to my lyrics
+        </a>
+      </Card>
+    );
+  }
+
+  if (view.status === "refunded") {
+    return (
+      <Card>
+        <h1 className="font-display text-3xl font-bold">This order was refunded</h1>
+        <p className="mt-2 text-muted">Thanks for giving us a try. We hope to make you a song another time.</p>
+      </Card>
+    );
+  }
+
+  if (view.status === "failed") {
+    return (
+      <Card>
+        <h1 className="font-display text-3xl font-bold">We hit a snag 😬</h1>
+        <p className="mt-2 text-muted">
+          Something went wrong while making your song for {view.recipientName}. We&apos;ve been alerted and will
+          email you shortly with your song or a full refund. You don&apos;t need to do anything.
+        </p>
+      </Card>
+    );
+  }
+
+  if (view.status === "waiting_payment" || view.status === "generating") {
+    const stage =
+      view.status === "waiting_payment"
+        ? "Confirming your payment…"
+        : STAGES[Math.min(STAGES.length - 1, Math.floor(elapsed / 12))];
+    const pct = view.status === "waiting_payment" ? 5 : Math.min(95, 8 + elapsed * 0.9);
+    return (
+      <Card>
+        <p className="text-sm font-semibold text-pink-dark">Step 3 of 3</p>
+        <h1 className="font-display mt-1 text-3xl font-bold">Making your song for {view.recipientName}</h1>
+        <p className="mt-2 text-muted">This usually takes 1 to 3 minutes. You can stay here; the song will appear on its own. We&apos;ll also email you the link.</p>
+        <div className="mt-6" role="status" aria-live="polite">
+          <div className="h-4 overflow-hidden rounded-full bg-line">
+            <div className="h-4 rounded-full bg-pink transition-[width] duration-1000" style={{ width: `${pct}%` }} />
+          </div>
+          <p className="mt-3 font-semibold">{stage}</p>
+        </div>
+        {view.lyrics && <LyricsBlock view={view} />}
+      </Card>
+    );
+  }
+
+  // delivered
+  return (
+    <Card>
+      <p className="text-sm font-semibold text-pink-dark">Your song is ready 🎉</p>
+      <h1 className="font-display mt-1 text-3xl font-bold">{view.title || `A song for ${view.recipientName}`}</h1>
+      <div className="mt-5 space-y-4">
+        {view.takes.map((t) => (
+          <div key={t.n} className="rounded-2xl border border-line bg-cream/50 p-3">
+            <p className="mb-2 font-semibold">{t.label}</p>
+            <audio controls preload="metadata" src={`/api/song/${token}/audio/${t.n}`} />
+            <a href={`/api/song/${token}/audio/${t.n}?download=1`} className="btn-secondary mt-3 w-full" download>
+              ⬇️ Download MP3
+            </a>
+          </div>
+        ))}
+      </div>
+
+      {view.rerolling && (
+        <div className="mt-5 rounded-2xl bg-sun/30 p-4" role="status" aria-live="polite">
+          <p className="font-semibold">Making your re-roll… it will appear here in a few minutes.</p>
+        </div>
+      )}
+
+      {view.canReroll && (
+        <div className="mt-6 rounded-2xl border-2 border-dashed border-line p-4 text-center">
+          <p className="font-semibold">Want a different performance?</p>
+          <p className="text-sm text-muted">One free re-roll: same lyrics, brand-new take. Your current song stays here too.</p>
+          <button type="button" onClick={reroll} disabled={rerollBusy} className="btn-secondary mt-3">
+            {rerollBusy ? "Starting…" : "🔁 Use my free re-roll"}
+          </button>
+        </div>
+      )}
+      {rerollMsg && <p className="mt-3 text-sm font-semibold text-pink-dark">{rerollMsg}</p>}
+
+      <LyricsBlock view={view} />
+      <p className="mt-6 text-xs text-muted">
+        Written and sung by AI. Download your MP3: this page works until{" "}
+        {view.expiresAt ? new Date(view.expiresAt).toLocaleDateString() : "30 days after delivery"}.
+      </p>
+    </Card>
+  );
+}
+
+function Card({ children }: { children: React.ReactNode }) {
+  return <div className="mt-2 rounded-3xl border-2 border-ink bg-card p-5 shadow-[0_6px_0_var(--ink)]">{children}</div>;
+}
+
+function LyricsBlock({ view }: { view: SongView }) {
+  if (!view.lyrics) return null;
+  const l = view.lyrics;
+  return (
+    <details className="mt-6" open={view.status === "delivered"}>
+      <summary className="cursor-pointer font-bold">Lyrics</summary>
+      <div className="mt-2 space-y-3 whitespace-pre-line leading-relaxed">
+        <p><span className="text-xs font-bold uppercase text-muted">Verse</span>{"\n"}{l.verse.join("\n")}</p>
+        <p><span className="text-xs font-bold uppercase text-muted">Chorus</span>{"\n"}{l.chorus.join("\n")}</p>
+        <p className="text-sm italic text-muted">({view.breakLabel})</p>
+        <p><span className="text-xs font-bold uppercase text-muted">Final chorus</span>{"\n"}{l.finalChorus.join("\n")}</p>
+      </div>
+    </details>
+  );
+}
