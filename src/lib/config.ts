@@ -133,8 +133,9 @@ export const SONG_MINUTES =
 export const SECTION_LINES = { verse: 4, preChorus: 2, chorus: 6, outro: 2 };
 export const MAX_LINES_PER_SECTION = 8;
 
+/** Live site. Set APP_ENV=production on AWS; Vercel sets VERCEL_ENV itself. */
 export function isProduction(): boolean {
-  return process.env.VERCEL_ENV === "production";
+  return process.env.APP_ENV === "production" || process.env.VERCEL_ENV === "production";
 }
 
 /**

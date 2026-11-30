@@ -6,7 +6,8 @@ import { checkMusicBudget } from "@/lib/budget";
 
 export const maxDuration = 60;
 
-// Daily (vercel.json). Vercel sends Authorization: Bearer $CRON_SECRET.
+// Daily. On Vercel: vercel.json cron. On AWS: an EventBridge schedule calls this URL.
+// Both send Authorization: Bearer $CRON_SECRET.
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
