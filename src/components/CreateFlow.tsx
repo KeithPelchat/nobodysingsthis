@@ -31,6 +31,8 @@ type Draft = {
   breakLabel: string;
   regensLeft: number;
   recipientName: string;
+  versions: number; // lyric versions saved so far (first draft + rewrites)
+  version: number; // the one showing, counted from 0
 };
 type StyleOpt = { key: string; label: string; blurb: string };
 
@@ -71,7 +73,7 @@ export default function CreateFlow({
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState("");
-  const [busy, setBusy] = useState<"" | "lyrics" | "regen" | "save" | "pay">("");
+  const [busy, setBusy] = useState<"" | "lyrics" | "regen" | "save" | "pay" | "version">("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [edit, setEdit] = useState<EditState | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -218,6 +220,34 @@ export default function CreateFlow({
     }
   }
 
+  async function switchVersion(v: number) {
+    if (!draft || v === draft.version) return;
+    // Keep any hand edits: they are saved into the version being left.
+    if (dirty && !(await saveEdits())) return;
+    setBanner("");
+    setBusy("version");
+    try {
+      const res = await fetch("/api/lyrics/version", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: draft.token, version: v }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setBanner(data.error || "Couldn't switch versions.");
+        return;
+      }
+      setDraft(data);
+      setEdit(toEdit(data.lyrics));
+      setDirty(false);
+      setErrors({});
+    } catch {
+      setBanner("We couldn't reach the server. Try again.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function saveEdits(): Promise<boolean> {
     if (!draft || !edit) return false;
     setBanner("");
@@ -265,7 +295,7 @@ export default function CreateFlow({
         setBusy("");
         return;
       }
-      window.location.href = data.url;
+      window.location.assign(data.url);
     } catch {
       setBanner("We couldn't reach the server. Try again.");
       setBusy("");
@@ -295,7 +325,7 @@ export default function CreateFlow({
         return;
       }
       if (pack.left <= 1) forgetPack();
-      window.location.href = data.url;
+      window.location.assign(data.url);
     } catch {
       setBanner("We couldn't reach the server. Try again.");
       setBusy("");
@@ -370,6 +400,29 @@ export default function CreateFlow({
               ? `${draft.regensLeft} rewrite${draft.regensLeft === 1 ? "" : "s"} left. Hand edits are unlimited.`
               : "No rewrites left, but you can still edit any line by hand."}
           </p>
+          {draft.versions > 1 && (
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Your lyric versions">
+              <span className="text-sm font-semibold">Your versions:</span>
+              {Array.from({ length: draft.versions }, (_, v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => switchVersion(v)}
+                  disabled={working}
+                  aria-pressed={v === draft.version}
+                  aria-label={`Version ${v + 1}${v === 0 ? " (first draft)" : ""}`}
+                  className={`h-9 min-w-9 rounded-full border-2 border-ink px-3 text-sm font-bold transition ${
+                    v === draft.version ? "bg-ink text-cream" : "bg-card hover:bg-sun/40"
+                  }`}
+                >
+                  {v + 1}
+                </button>
+              ))}
+            </div>
+          )}
+          {draft.versions > 1 && (
+            <p className="text-xs text-muted">Tap a number to go back to that version. Switching is free.</p>
+          )}
         </div>
 
         <div className="mt-8 rounded-3xl bg-ink p-5 text-cream">

@@ -71,6 +71,9 @@ export type Order = {
   lyrics: Lyrics | null;
   lyrics_regens: number;
   lyrics_edited: boolean;
+  /** Every generated version (with any hand edits saved into it). lyrics is the one in use. */
+  lyrics_versions: Lyrics[];
+  lyrics_version: number;
   stripe_session_id: string | null;
   stripe_payment_intent: string | null;
   amount_cents: number | null;

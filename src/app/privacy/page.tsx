@@ -18,7 +18,8 @@ export default function Privacy() {
       </ul>
       <h2>How we use it</h2>
       <p>
-        Only to make and deliver your song, answer support requests, prevent abuse and keep basic business records. We
+        To make and deliver your song, answer support requests, prevent abuse and keep basic business records. We also
+        review what people type into the form next to the lyrics we wrote, ourselves, to make our songs better. We
         don&apos;t sell your data, and we don&apos;t put your details into advertising or analytics tools.
       </p>
       <h2>Who processes it</h2>

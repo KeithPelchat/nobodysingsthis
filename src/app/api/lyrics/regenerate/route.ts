@@ -43,7 +43,11 @@ export async function POST(req: Request) {
       return errorJson("We couldn't write a clean new version. Try editing the lyrics by hand.", 422);
     }
     const rows = await sql<Order[]>`
-      UPDATE orders SET lyrics = ${sql.json(lyrics as never)}, lyrics_edited = false, status = 'draft', updated_at = now()
+      UPDATE orders SET lyrics = ${sql.json(lyrics as never)}, lyrics_edited = false, status = 'draft', updated_at = now(),
+        lyrics_versions = (CASE WHEN jsonb_array_length(lyrics_versions) = 0 AND lyrics IS NOT NULL
+            THEN jsonb_build_array(lyrics) ELSE lyrics_versions END) || jsonb_build_array(${sql.json(lyrics as never)}::jsonb),
+        lyrics_version = CASE WHEN jsonb_array_length(lyrics_versions) = 0 AND lyrics IS NOT NULL
+            THEN 1 ELSE jsonb_array_length(lyrics_versions) END
       WHERE id = ${order.id} AND status IN ('draft', 'checkout')
       RETURNING *`;
     if (!rows[0]) return errorJson("These lyrics are locked because the order is paid.", 409);

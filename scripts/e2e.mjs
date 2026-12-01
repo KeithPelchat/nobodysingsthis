@@ -152,6 +152,18 @@ for (let i = 1; i <= 3; i++) {
   check(7, "Hand-edited lyrics with an artist or drugs are blocked", blocked.status === 422 && blocked2.status === 422 && o2.lyrics.title === "Biscuit, You Ham Thief");
 }
 
+// Lyric versions: go back to an earlier version for free, hand edits survive a switch
+{
+  const now = await api(`/api/lyrics?token=${token}`);
+  check("versions", "All 4 lyric versions are kept (first draft + 3 rewrites)", now.data?.versions === 4 && now.data?.version === 3, `${now.data?.versions}/${now.data?.version}`);
+  const back = await api("/api/lyrics/version", { method: "POST", body: { token, version: 0 } });
+  check("versions", "Going back to version 1 restores the first draft without using a rewrite", back.status === 200 && back.data?.version === 0 && JSON.stringify(back.data?.lyrics) === JSON.stringify(d.lyrics) && back.data?.regensLeft === 0);
+  const fwd = await api("/api/lyrics/version", { method: "POST", body: { token, version: 3 } });
+  check("versions", "Hand edits are still there after switching away and back", fwd.status === 200 && fwd.data?.lyrics?.title === "Biscuit, You Ham Thief");
+  const bad = await api("/api/lyrics/version", { method: "POST", body: { token, version: 9 } });
+  check("versions", "A version that doesn't exist is refused", bad.status === 400);
+}
+
 // Checkout (mock) and AC9: visiting success URL without paying starts nothing
 {
   const r = await api("/api/checkout", { method: "POST", body: { token } });
@@ -384,6 +396,20 @@ let giftToken;
 
   const adminHtml = await (await fetch(`${BASE}/api/admin/orders`, { headers: { authorization: "Basic " + Buffer.from(`admin:${process.env.ADMIN_PASSWORD}`).toString("base64") } })).text();
   check("pack", "Order log shows pack usage", adminHtml.includes("3-pack (3/3 used)") && adminHtml.includes("5-pack (1/5 used, refunded)"));
+}
+
+// Song inputs page (for improving the lyric writer)
+{
+  const auth = { authorization: "Basic " + Buffer.from(`admin:${process.env.ADMIN_PASSWORD}`).toString("base64") };
+  const no = await fetch(`${BASE}/api/admin/inputs`);
+  const list = await (await fetch(`${BASE}/api/admin/inputs`, { headers: auth })).text();
+  const o = await order(token);
+  const one = await (await fetch(`${BASE}/api/admin/inputs?id=${o.id}`, { headers: auth })).text();
+  const csv = await (await fetch(`${BASE}/api/admin/inputs?csv=1`, { headers: auth })).text();
+  check("inputs", "Inputs page needs the password", no.status === 401);
+  check("inputs", "Inputs page lists drafts and orders with the details typed", list.includes("Jumped on the counter and ate the whole Christmas ham") && list.includes("not paid") && list.includes("paid, re-rolled"));
+  check("inputs", "One order shows every lyric version and its history", one.includes("Version 4") && one.includes("Biscuit, You Ham Thief") && one.includes("lyrics_regenerated"));
+  check("inputs", "CSV export has the details and the lyrics used", csv.startsWith("created,outcome") && csv.includes("Christmas ham") && csv.includes("[Chorus]"));
 }
 
 // Order log is protected

@@ -46,6 +46,8 @@ export function publicDraft(o: Order) {
     lyrics: o.lyrics,
     breakLabel: STYLES[o.style as StyleKey]?.breakLabel ?? "Instrumental break",
     regensLeft: Math.max(0, MAX_LYRIC_REGENS - o.lyrics_regens),
+    versions: Math.max(1, o.lyrics_versions?.length ?? 0),
+    version: o.lyrics_versions?.length ? o.lyrics_version : 0,
     recipientName: o.recipient_name,
     style: o.style,
     voice: o.voice,
