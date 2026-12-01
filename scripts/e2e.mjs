@@ -218,12 +218,45 @@ for (let i = 1; i <= 3; i++) {
   check(14, "Database refuses a 3rd generation", dbBlocked);
 }
 
+// Gift link: buyer picks a take, adds From + note; recipient sees only that take
+let giftToken;
+{
+  const g = await api(`/api/song/${token}/gift`, { method: "PUT", body: { from: "Keith", note: "Merry Christmas! Biscuit says sorry.", take: 1 } });
+  giftToken = g.data?.gift?.url?.split("/gift/")[1];
+  check("gift", "Gift link is created with an unguessable token", g.status === 200 && /^[A-Za-z0-9_-]{43}$/.test(giftToken || "") && giftToken !== token);
+  const again = await api(`/api/song/${token}/gift`, { method: "PUT", body: { from: "Keith", note: "Updated note", take: 0 } });
+  check("gift", "Changing the gift keeps the same link and switches the take", again.data?.gift?.url?.endsWith(giftToken) && again.data?.gift?.take === 0);
+  await api(`/api/song/${token}/gift`, { method: "PUT", body: { from: "Keith", note: "Merry Christmas! Biscuit says sorry.", take: 1 } });
+  const bad = await api(`/api/song/${token}/gift`, { method: "PUT", body: { from: "Keith", note: "I will hurt you if you eat the ham again", take: 1 } });
+  check("gift", "A violent gift note is blocked", bad.status === 422 && bad.data?.fields?.giftNote);
+  const badTake = await api(`/api/song/${token}/gift`, { method: "PUT", body: { from: "Keith", note: "", take: 5 } });
+  check("gift", "A take that doesn't exist is refused", badTake.status === 400);
+
+  const page = await fetch(`${BASE}/gift/${giftToken}`);
+  const html = await page.text();
+  const o = await order(token);
+  check("gift", "Gift page has a personal link preview", page.ok && html.includes("A song for Biscuit") && html.includes("From Keith. Tap to unwrap."));
+  check("gift", "Gift page never shows the buyer's link or email", !html.includes(token) && !html.includes(o.buyer_email));
+  const audio = await fetch(`${BASE}/api/gift/${giftToken}/audio?download=1`);
+  const bytes = (await audio.arrayBuffer()).byteLength;
+  check("gift", "Gift audio streams the chosen take as a download", audio.ok && bytes > 10000 && /attachment/.test(audio.headers.get("content-disposition") || ""));
+  const opened = await fetch(`${BASE}/api/gift/${giftToken}/opened`, { method: "POST" });
+  const s2 = await api(`/api/song/${token}/status`);
+  check("gift", "Buyer sees the gift was opened", opened.ok && Boolean(s2.data?.gift?.openedAt));
+  const guess = await fetch(`${BASE}/api/gift/${"B".repeat(43)}/audio`);
+  check("gift", "A guessed gift token finds nothing", guess.status === 404);
+  const mail = outbox().find((m) => m.to === o.buyer_email && /ready/.test(m.subject));
+  check("gift", "Song-ready email links to the gift box", Boolean(mail) && mail.text.includes(`/song/${token}#gift`));
+}
+
 // AC15: expiry
 {
   await sql`UPDATE orders SET expires_at = now() - interval '1 minute' WHERE token = ${token}`;
   const a = await fetch(`${BASE}/api/song/${token}/audio/0`);
   const s = await api(`/api/song/${token}/status`);
   check(15, "Link stops working after expiry", a.status === 410 && s.data?.status === "expired" && s.data?.takes.length === 0);
+  const ga = await fetch(`${BASE}/api/gift/${giftToken}/audio`);
+  check(15, "Gift link stops working after expiry too", ga.status === 410 && s.data?.gift === null);
   const guess = await fetch(`${BASE}/api/song/${"A".repeat(43)}/audio/0`);
   check(15, "A guessed token finds nothing", guess.status === 404);
   const cron = await fetch(`${BASE}/api/cron/cleanup`, { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });

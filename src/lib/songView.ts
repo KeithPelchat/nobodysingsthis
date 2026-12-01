@@ -1,5 +1,5 @@
 import type { Order } from "./db";
-import { STYLES, type StyleKey } from "./config";
+import { BRAND, STYLES, type StyleKey } from "./config";
 
 export function isExpired(o: Order): boolean {
   return Boolean(o.expires_at && o.expires_at.getTime() < Date.now()) || Boolean(o.files_deleted_at);
@@ -15,7 +15,10 @@ export type SongView = {
   canReroll: boolean;
   rerolling: boolean;
   expiresAt: string | null;
+  gift: { url: string; from: string; note: string; take: number; openedAt: string | null } | null;
 };
+
+export const giftUrl = (giftToken: string) => `${BRAND.siteUrl}/gift/${giftToken}`;
 
 /** What the download page may show. Never includes storage paths. */
 export function songView(o: Order): SongView {
@@ -44,6 +47,47 @@ export function songView(o: Order): SongView {
     takes,
     canReroll: !expired && o.status === "delivered" && !o.reroll_used && o.generations_used < 2,
     rerolling: o.status === "generating" && o.takes.length > 0,
+    expiresAt: o.expires_at ? o.expires_at.toISOString() : null,
+    gift:
+      o.gift_token && !expired
+        ? {
+            url: giftUrl(o.gift_token),
+            from: o.gift_from ?? "",
+            note: o.gift_note ?? "",
+            take: o.gift_take ?? 0,
+            openedAt: o.gift_opened_at ? o.gift_opened_at.toISOString() : null,
+          }
+        : null,
+  };
+}
+
+/** What the RECIPIENT's gift page may show: one chosen take, no buyer details or controls. */
+export type GiftView = {
+  status: "ready" | "expired" | "unavailable";
+  recipientName: string;
+  from: string;
+  note: string;
+  title: string | null;
+  lyrics: Order["lyrics"];
+  breakLabel: string;
+  expiresAt: string | null;
+};
+
+export function giftView(o: Order): GiftView {
+  const take = o.gift_take ?? 0;
+  const status: GiftView["status"] = isExpired(o)
+    ? "expired"
+    : o.status === "refunded" || !o.takes[take]
+      ? "unavailable"
+      : "ready";
+  return {
+    status,
+    recipientName: o.recipient_name,
+    from: o.gift_from ?? "",
+    note: o.gift_note ?? "",
+    title: o.lyrics?.title ?? null,
+    lyrics: status === "ready" ? o.lyrics : null,
+    breakLabel: STYLES[o.style as StyleKey]?.breakLabel ?? "Instrumental break",
     expiresAt: o.expires_at ? o.expires_at.toISOString() : null,
   };
 }
