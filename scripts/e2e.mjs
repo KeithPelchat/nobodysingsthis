@@ -398,6 +398,20 @@ let giftToken;
   check("pack", "Order log shows pack usage", adminHtml.includes("3-pack (3/3 used)") && adminHtml.includes("5-pack (1/5 used, refunded)"));
 }
 
+// Song inputs page (for improving the lyric writer)
+{
+  const auth = { authorization: "Basic " + Buffer.from(`admin:${process.env.ADMIN_PASSWORD}`).toString("base64") };
+  const no = await fetch(`${BASE}/api/admin/inputs`);
+  const list = await (await fetch(`${BASE}/api/admin/inputs`, { headers: auth })).text();
+  const o = await order(token);
+  const one = await (await fetch(`${BASE}/api/admin/inputs?id=${o.id}`, { headers: auth })).text();
+  const csv = await (await fetch(`${BASE}/api/admin/inputs?csv=1`, { headers: auth })).text();
+  check("inputs", "Inputs page needs the password", no.status === 401);
+  check("inputs", "Inputs page lists drafts and orders with the details typed", list.includes("Jumped on the counter and ate the whole Christmas ham") && list.includes("not paid") && list.includes("paid, re-rolled"));
+  check("inputs", "One order shows every lyric version and its history", one.includes("Version 4") && one.includes("Biscuit, You Ham Thief") && one.includes("lyrics_regenerated"));
+  check("inputs", "CSV export has the details and the lyrics used", csv.startsWith("created,outcome") && csv.includes("Christmas ham") && csv.includes("[Chorus]"));
+}
+
 // Order log is protected
 {
   const no = await fetch(`${BASE}/api/admin/orders`);
