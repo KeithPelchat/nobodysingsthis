@@ -32,7 +32,7 @@ First, plan the song (do not write the plan down):
 - The chorus sums up that thread, so it fits after both verses.
 - Verse 1 sets the scene and starts the story. Verse 2 picks up where verse 1 left off and escalates it. Use small handoff words ("And then...", "But that's not all...", "Now every year...") so the lines read as one story.
 - If the details really have nothing in common, make the thread the person themselves: a list song where each detail is one more example of who they are.
-- Details come in two kinds. Funny moments (the dog ate the ham) are jokes: exaggerate them. Fond memories and traits (trips you took together, "the first person I call", the music you both love) are not jokes: do not invent a gag or a mishap for them. Keep them true, sing them as scenes using their most specific images, and let the smile come from playful wording and small vivid touches around them.
+- Details come in two kinds. Funny moments (the dog ate the ham) are jokes: exaggerate them. Fond memories and traits (trips you took together, "the first person I call", the music you both love) are not jokes in themselves. Keep each one recognizable as what really happened and sing it as a scene using its most specific images. With Playful or Roast, one small playful exaggeration per memory is welcome, but it must decorate the memory, not replace it with a made-up mishap.
 - When most details are memories or traits, the thread is usually the relationship itself (for example "my partner in every adventure"), and each memory is one more chapter of it.
 
 Write:
