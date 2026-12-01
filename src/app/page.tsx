@@ -23,7 +23,11 @@ const FAQ = [
   },
   {
     q: "What do I get?",
-    a: "A private page with your song, an MP3 download and the lyrics. It's perfect for a text, a card, or playing at dinner. Links last 30 days, so download your MP3.",
+    a: "A private page with your song, an MP3 download and the lyrics, plus a gift link to send them. Links last 30 days, so download your MP3.",
+  },
+  {
+    q: "How do I give it to them?",
+    a: "Tap \"Send it as a gift\" on your song page. Pick your favorite take, add a note, and text or DM them the gift link. They tap to unwrap it, read your note, hear the song and can save the MP3. They never see the price or your email.",
   },
   {
     q: "Can it sound like a famous singer?",
@@ -34,7 +38,8 @@ const FAQ = [
 const STEPS = [
   { emoji: "✍️", title: "Tell us about them", body: "Their name, the occasion, and up to 3 funny details." },
   { emoji: "👀", title: "Read your lyrics free", body: "Tweak them, rewrite them, make them perfect." },
-  { emoji: "🎧", title: "Get your song", body: "Pay $29 and download your MP3 in minutes." },
+  { emoji: "🎧", title: "Get your song", body: "Pay $29. Your song is ready in minutes." },
+  { emoji: "🎁", title: "Send it as a gift", body: "Text them a gift link. They tap to unwrap it." },
 ];
 
 const SAMPLES = [
@@ -43,6 +48,44 @@ const SAMPLES = [
   { src: "/demos/pop-punk.mp3", label: "Emo pop-punk band" },
   { src: "/demos/diva-ballad.mp3", label: "Diva power ballad, female vocal" },
 ];
+
+const GIFT_STEPS = [
+  { title: "Pick your favorite take", body: "Got a re-roll? Choose the version you love most." },
+  { title: "Add a note from you", body: "“Merry Christmas, Mom! Sorry about the cookie jokes.”" },
+  { title: "Text or DM the link", body: "They tap to unwrap, read your note, hear their song and save the MP3." },
+];
+
+/** A static picture of what the recipient gets: the text, then the unwrap screen. */
+function GiftMock() {
+  return (
+    <div
+      className="mx-auto w-full max-w-[290px] rounded-[2.2rem] border-4 border-ink bg-cream p-3 shadow-[0_6px_0_var(--ink)]"
+      aria-label="Example: the recipient gets a text with a gift link, then taps to unwrap their song"
+      role="img"
+    >
+      <div className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-pink px-3 py-2 text-sm text-white">
+        I made you something 😂
+      </div>
+      <div className="mt-2 ml-auto max-w-[85%] overflow-hidden rounded-2xl border border-line bg-card text-left text-sm">
+        <div className="bg-sun/40 py-3 text-center text-3xl" aria-hidden>
+          🎁
+        </div>
+        <div className="px-3 py-2">
+          <p className="font-bold">🎁 A song for Doreen</p>
+          <p className="text-xs text-muted">From Sam. Tap to unwrap.</p>
+        </div>
+      </div>
+      <div className="mt-3 rounded-2xl border-2 border-ink bg-card px-3 py-4 text-center">
+        <p className="text-xs font-semibold text-pink-dark">Hey Doreen!</p>
+        <p className="font-display text-lg leading-tight font-bold">Sam sent you a song</p>
+        <p className="my-2 text-5xl" aria-hidden>
+          🎁
+        </p>
+        <span className="inline-block rounded-full bg-pink px-4 py-1.5 text-sm font-bold text-white">Tap to unwrap</span>
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
   return (
@@ -58,7 +101,8 @@ export default function Home() {
           about someone you love
         </h1>
         <p className="mx-auto mt-4 max-w-md text-lg text-muted">
-          Give us their name and a few funny details. We&apos;ll turn them into a full song, ready in minutes.
+          Give us their name and a few funny details. We&apos;ll turn them into a full song, ready in minutes,
+          with a gift link to send them.
         </p>
 
         <div className="mx-auto mt-7 max-w-md rounded-3xl border-2 border-ink bg-card p-4 text-left shadow-[0_6px_0_var(--ink)]">
@@ -94,7 +138,7 @@ export default function Home() {
         <h2 id="how" className="font-display text-center text-3xl font-bold">
           How it works
         </h2>
-        <ol className="mt-6 grid gap-4 sm:grid-cols-3">
+        <ol className="mt-6 grid gap-4 sm:grid-cols-2">
           {STEPS.map((s, i) => (
             <li key={s.title} className="rounded-2xl border border-line bg-card p-5">
               <div className="text-3xl" aria-hidden>
@@ -107,6 +151,32 @@ export default function Home() {
             </li>
           ))}
         </ol>
+      </section>
+
+      {/* Gifting */}
+      <section className="py-10" aria-labelledby="gift">
+        <h2 id="gift" className="font-display text-center text-3xl font-bold">
+          Giving it is the fun&nbsp;part&nbsp;🎁
+        </h2>
+        <p className="mx-auto mt-2 max-w-md text-center text-muted">
+          No wrapping paper, no shipping. Send them a link and watch them open it.
+        </p>
+        <div className="mt-6 grid items-center gap-6 sm:grid-cols-2">
+          <ol className="space-y-4">
+            {GIFT_STEPS.map((g, i) => (
+              <li key={g.title} className="flex gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-pink font-bold text-white">
+                  {i + 1}
+                </span>
+                <div>
+                  <p className="font-bold">{g.title}</p>
+                  <p className="text-muted">{g.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <GiftMock />
+        </div>
       </section>
 
       {/* More styles */}
@@ -137,6 +207,7 @@ export default function Home() {
             <li>✅ MP3 download plus the lyrics</li>
             <li>✅ Free lyric preview before you pay</li>
             <li>✅ One free re-roll if you want a new take</li>
+            <li>✅ A gift link they unwrap, with your note</li>
           </ul>
           <p className="mt-4 text-sm text-muted">Songs are written and sung by AI.</p>
           <Link href="/create" className="btn-primary mt-5 w-full">
