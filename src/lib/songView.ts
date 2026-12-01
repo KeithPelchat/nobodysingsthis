@@ -1,4 +1,4 @@
-import type { Order } from "./db";
+import { packSongsLeft, type Order, type Pack } from "./db";
 import { BRAND, STYLES, type StyleKey } from "./config";
 
 export function isExpired(o: Order): boolean {
@@ -16,12 +16,15 @@ export type SongView = {
   rerolling: boolean;
   expiresAt: string | null;
   gift: { url: string; from: string; note: string; take: number; openedAt: string | null } | null;
+  /** The song pack this order came from, if any, so the buyer can make the next song. */
+  pack: { url: string; left: number; total: number } | null;
 };
 
 export const giftUrl = (giftToken: string) => `${BRAND.siteUrl}/gift/${giftToken}`;
+export const packUrl = (packToken: string) => `${BRAND.siteUrl}/pack/${packToken}`;
 
 /** What the download page may show. Never includes storage paths. */
-export function songView(o: Order): SongView {
+export function songView(o: Order, pack: Pack | null = null): SongView {
   const expired = isExpired(o);
   let status: SongView["status"];
   if (expired) status = "expired";
@@ -58,6 +61,7 @@ export function songView(o: Order): SongView {
             openedAt: o.gift_opened_at ? o.gift_opened_at.toISOString() : null,
           }
         : null,
+    pack: pack && !pack.voided_at ? { url: packUrl(pack.token), left: packSongsLeft(pack), total: pack.songs_total } : null,
   };
 }
 

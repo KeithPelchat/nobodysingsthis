@@ -1,5 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { db, type Order } from "@/lib/db";
+
+type Row = Order & { pack_total: number | null; pack_used: number | null; pack_voided: Date | null };
 import { BRAND } from "@/lib/config";
 
 // The order log (PRD 9). Password-protected with HTTP Basic auth: any username, ADMIN_PASSWORD.
@@ -29,10 +31,11 @@ export async function GET(req: Request) {
   }
   const url = new URL(req.url);
   const showDrafts = url.searchParams.get("drafts") === "1";
-  const orders = await db()<Order[]>`
-    SELECT * FROM orders
-    WHERE ${showDrafts ? db()`true` : db()`status NOT IN ('draft', 'checkout')`}
-    ORDER BY created_at DESC LIMIT 500`;
+  const orders = await db()<Row[]>`
+    SELECT o.*, p.songs_total AS pack_total, p.songs_used AS pack_used, p.voided_at AS pack_voided
+    FROM orders o LEFT JOIN song_packs p ON p.id = o.pack_id
+    WHERE ${showDrafts ? db()`true` : db()`o.status NOT IN ('draft', 'checkout')`}
+    ORDER BY o.created_at DESC LIMIT 500`;
 
   const rows = orders.map((o) => ({
     created: o.created_at.toISOString(),
@@ -45,6 +48,9 @@ export async function GET(req: Request) {
     utm_campaign: o.utm?.utm_campaign ?? "",
     utm_content: o.utm?.utm_content ?? "",
     amount: o.amount_cents != null ? (o.amount_cents / 100).toFixed(2) : "",
+    pack: o.pack_total
+      ? `${o.pack_total}-pack (${o.pack_used}/${o.pack_total} used${o.pack_voided ? ", refunded" : ""})`
+      : "",
     generations: o.generations_used,
     reroll: o.reroll_used ? "yes" : "no",
     takes: o.takes.length,

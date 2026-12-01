@@ -3,6 +3,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { readUtm } from "./UtmCapture";
+import { PACKS, PACK_SIZES, type PackSize } from "@/lib/config";
+
+const PACK_KEY = "nst_pack";
+const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
+function forgetPack() {
+  try {
+    localStorage.removeItem(PACK_KEY);
+  } catch {
+    /* storage blocked */
+  }
+}
 
 type Lyrics = { title: string; verse1: string[]; preChorus: string[]; chorus: string[]; verse2: string[]; outro: string[] };
 type EditState = { title: string; verse1: string; preChorus: string; chorus: string; verse2: string; outro: string };
@@ -65,6 +76,32 @@ export default function CreateFlow({
   const [edit, setEdit] = useState<EditState | null>(null);
   const [dirty, setDirty] = useState(false);
   const [loadingLine, setLoadingLine] = useState(0);
+  const [packSize, setPackSize] = useState<PackSize>(1);
+  // A song pack with songs left: the buyer can use one instead of paying.
+  const [pack, setPack] = useState<{ token: string; left: number; total: number } | null>(null);
+
+  useEffect(() => {
+    let token = params.get("pack");
+    try {
+      if (token) localStorage.setItem(PACK_KEY, token);
+      else token = localStorage.getItem(PACK_KEY);
+    } catch {
+      /* storage blocked: the ?pack= link still works */
+    }
+    if (!token) return;
+    const packToken = token;
+    fetch(`/api/pack/${encodeURIComponent(packToken)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { left: number; total: number; email: string } | null) => {
+        if (d && d.left > 0) {
+          setPack({ token: packToken, left: d.left, total: d.total });
+          setForm((f) => (f.buyerEmail ? f : { ...f, buyerEmail: d.email }));
+        } else {
+          forgetPack();
+        }
+      })
+      .catch(() => {});
+  }, [params]);
 
   // Resume a draft (back from Stripe, or a refresh).
   useEffect(() => {
@@ -219,7 +256,7 @@ export default function CreateFlow({
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: draft.token }),
+        body: JSON.stringify({ token: draft.token, pack: packSize }),
       });
       const data = await res.json();
       if (!res.ok || !data.url) {
@@ -228,6 +265,36 @@ export default function CreateFlow({
         setBusy("");
         return;
       }
+      window.location.href = data.url;
+    } catch {
+      setBanner("We couldn't reach the server. Try again.");
+      setBusy("");
+    }
+  }
+
+  async function spendPackSong() {
+    if (!draft || !pack) return;
+    if (dirty && !(await saveEdits())) return;
+    setBusy("pay");
+    setBanner("");
+    try {
+      const res = await fetch("/api/pack/redeem", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: draft.token, pack: pack.token }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.url) {
+        if (data.fields) setErrors(data.fields);
+        if (res.status === 409 && /no songs left/.test(data.error || "")) {
+          setPack(null);
+          forgetPack();
+        }
+        setBanner(data.error || "Couldn't use your pack song. Please try again.");
+        setBusy("");
+        return;
+      }
+      if (pack.left <= 1) forgetPack();
       window.location.href = data.url;
     } catch {
       setBanner("We couldn't reach the server. Try again.");
@@ -311,16 +378,85 @@ export default function CreateFlow({
             <li>🎧 A full produced song, up to 2.5 minutes long</li>
             <li>📩 MP3 + lyrics, emailed to you in minutes</li>
             <li>🔁 One free re-roll if you want a new take</li>
+            <li>🎁 A gift link they tap to unwrap</li>
           </ul>
-          <button type="button" onClick={pay} disabled={working} className="btn-primary mt-4 w-full text-lg">
-            {busy === "pay" ? "Opening secure checkout…" : busy === "save" ? "Checking your edits…" : "Make my song · $29"}
-          </button>
-          <p className="mt-3 text-center text-xs opacity-80">
-            Secure payment by Stripe. These exact lyrics are locked in when you pay. Songs are written and sung by AI. By
-            paying you agree to our{" "}
-            <a href="/terms" className="underline">Terms</a> and{" "}
-            <a href="/refunds" className="underline">Refund policy</a>.
-          </p>
+          {pack ? (
+            <>
+              <p className="mt-4 rounded-2xl bg-cream/10 px-3 py-2 text-sm">
+                🎟️ You have <strong>{pack.left}</strong> of {pack.total} songs left in your pack.
+              </p>
+              <button type="button" onClick={spendPackSong} disabled={working} className="btn-primary mt-3 w-full text-lg">
+                {busy === "pay" ? "Starting your song…" : busy === "save" ? "Checking your edits…" : "Make my song · use 1 pack song"}
+              </button>
+              <p className="mt-3 text-center text-xs opacity-80">
+                These exact lyrics are locked in when you use a song. Songs are written and sung by AI. By continuing you
+                agree to our <a href="/terms" className="underline">Terms</a> and{" "}
+                <a href="/refunds" className="underline">Refund policy</a>.
+              </p>
+            </>
+          ) : (
+            <>
+              <fieldset className="mt-4">
+                <legend className="text-sm font-semibold">Songs for more people? Save with a pack.</legend>
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  {PACK_SIZES.map((n) => {
+                    const p = PACKS[n];
+                    const on = packSize === n;
+                    return (
+                      <label
+                        key={n}
+                        className={`relative cursor-pointer rounded-2xl border-2 px-1 pb-2 pt-3 text-center transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-sun ${
+                          on ? "border-sun bg-cream text-ink" : "border-cream/30 hover:border-cream/70"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="pack"
+                          value={n}
+                          checked={on}
+                          onChange={() => setPackSize(n)}
+                          className="sr-only"
+                        />
+                        {n === 5 && (
+                          <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-sun px-2 text-[10px] font-bold uppercase text-ink">
+                            Best value
+                          </span>
+                        )}
+                        <span className="block text-sm font-semibold">
+                          {n} song{n === 1 ? "" : "s"}
+                        </span>
+                        <span className="font-display block text-2xl font-bold">{dollars(p.cents)}</span>
+                        <span className={`block text-[11px] ${on ? "text-muted" : "opacity-70"}`}>
+                          {n === 1 ? "one song" : `${dollars(Math.round(p.cents / n))} each`}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {packSize > 1 && (
+                  <p className="mt-2 text-xs opacity-90">
+                    This song starts right away. Make the other {packSize - 1} whenever you like from your pack link. They
+                    don&apos;t expire.
+                  </p>
+                )}
+              </fieldset>
+              <button type="button" onClick={pay} disabled={working} className="btn-primary mt-4 w-full text-lg">
+                {busy === "pay"
+                  ? "Opening secure checkout…"
+                  : busy === "save"
+                    ? "Checking your edits…"
+                    : packSize === 1
+                      ? `Make my song · ${dollars(PACKS[1].cents)}`
+                      : `Get ${packSize} songs · ${dollars(PACKS[packSize].cents)}`}
+              </button>
+              <p className="mt-3 text-center text-xs opacity-80">
+                Secure payment by Stripe. These exact lyrics are locked in when you pay. Songs are written and sung by AI. By
+                paying you agree to our{" "}
+                <a href="/terms" className="underline">Terms</a> and{" "}
+                <a href="/refunds" className="underline">Refund policy</a>.
+              </p>
+            </>
+          )}
         </div>
 
         <button

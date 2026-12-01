@@ -89,7 +89,38 @@ export type Order = {
   gift_take: number | null;
   gift_updated_at: Date | null;
   gift_opened_at: Date | null;
+  pack_id: string | null;
 };
+
+export type Pack = {
+  id: string;
+  token: string;
+  buyer_email: string;
+  songs_total: number;
+  songs_used: number;
+  amount_cents: number;
+  stripe_session_id: string;
+  stripe_payment_intent: string | null;
+  first_order_id: string | null;
+  created_at: Date;
+  voided_at: Date | null;
+};
+
+export async function getPackByToken(token: string): Promise<Pack | null> {
+  if (!isWellFormedToken(token)) return null;
+  const rows = await db()<Pack[]>`SELECT * FROM song_packs WHERE token = ${token}`;
+  return rows[0] ?? null;
+}
+
+export async function getPackById(id: string): Promise<Pack | null> {
+  const rows = await db()<Pack[]>`SELECT * FROM song_packs WHERE id = ${id}`;
+  return rows[0] ?? null;
+}
+
+/** Songs left in a pack. A refunded (voided) pack has none. */
+export function packSongsLeft(p: Pack): number {
+  return p.voided_at ? 0 : Math.max(0, p.songs_total - p.songs_used);
+}
 
 /** 32 random bytes, URL-safe. Used for draft access and the download link. */
 export function newToken(): string {
@@ -144,4 +175,8 @@ export function hashIp(ip: string): string {
 export function clientIp(req: Request): string {
   const fwd = req.headers.get("x-forwarded-for");
   return (fwd?.split(",")[0] || req.headers.get("x-real-ip") || "unknown").trim();
+}
+
+export async function getPackForOrder(o: Order): Promise<Pack | null> {
+  return o.pack_id ? getPackById(o.pack_id) : null;
 }

@@ -1,11 +1,12 @@
 import { after } from "next/server";
 import type Stripe from "stripe";
-import { db, getOrderById, logEvent, type Order } from "@/lib/db";
+import { db, getOrderById, logEvent, newToken, type Order, type Pack } from "@/lib/db";
 import { errorJson, json } from "@/lib/http";
 import { verifyWebhook } from "@/lib/stripe";
 import { runGeneration } from "@/lib/generate";
-import { alertOwner } from "@/lib/email";
-import { CURRENCY, PRICE_CENTS } from "@/lib/config";
+import { alertOwner, sendPackReceipt } from "@/lib/email";
+import { packUrl } from "@/lib/songView";
+import { CURRENCY, isPackSize, PACKS, PRICE_CENTS, type PackSize } from "@/lib/config";
 
 // Generation runs after we answer Stripe, so allow time for ElevenLabs plus retries.
 export const maxDuration = 300;
@@ -40,6 +41,11 @@ export async function POST(req: Request) {
             UPDATE orders SET status = 'refunded', updated_at = now()
             WHERE stripe_payment_intent = ${pi} RETURNING *`;
           if (rows[0]) await logEvent(rows[0].id, "refunded", { charge: charge.id });
+          // A refunded pack keeps the songs already made, but its unused songs are cancelled.
+          const packs = await db()<Pack[]>`
+            UPDATE song_packs SET voided_at = now()
+            WHERE stripe_payment_intent = ${pi} AND voided_at IS NULL RETURNING *`;
+          if (packs[0]) await logEvent(packs[0].first_order_id, "pack_voided", { pack: packs[0].id, charge: charge.id });
         }
         break;
       }
@@ -66,12 +72,15 @@ async function handlePaid(session: Stripe.Checkout.Session) {
     return;
   }
   const discount = session.total_details?.amount_discount ?? 0;
-  if (!amountOk(session)) {
+  const packMeta = Number(session.metadata?.pack || "1");
+  const pack: PackSize | null = isPackSize(packMeta) ? packMeta : null;
+  if (!pack || !amountOk(session, pack)) {
     await logEvent(order.id, "amount_mismatch", {
       amount: session.amount_total,
       subtotal: session.amount_subtotal,
       discount,
       currency: session.currency,
+      pack: session.metadata?.pack ?? null,
     });
     await alertOwner("Payment amount mismatch (no song started)", {
       order: order.id,
@@ -83,14 +92,35 @@ async function handlePaid(session: Stripe.Checkout.Session) {
   const pi = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
 
   // Idempotent: only a draft/checkout order moves to paid. Stripe retries do nothing.
-  const sql = db();
-  const rows = await sql<Order[]>`
-    UPDATE orders SET status = 'paid', paid_at = now(), stripe_session_id = ${session.id},
-      stripe_payment_intent = ${pi}, amount_cents = ${session.amount_total}, updated_at = now()
-    WHERE id = ${order.id} AND status IN ('draft', 'checkout')
-    RETURNING *`;
-  if (!rows[0]) {
+  // For a pack, the pack is created in the same transaction, with this order as song 1.
+  let newPack: Pack | null = null;
+  const paid = await db().begin(async (sql) => {
+    const rows = await sql<Order[]>`
+      UPDATE orders SET status = 'paid', paid_at = now(), stripe_session_id = ${session.id},
+        stripe_payment_intent = ${pi}, amount_cents = ${session.amount_total}, updated_at = now()
+      WHERE id = ${order.id} AND status IN ('draft', 'checkout')
+      RETURNING *`;
+    if (!rows[0] || pack === 1) return rows[0] ?? null;
+    const packs = await sql<Pack[]>`
+      INSERT INTO song_packs (token, buyer_email, songs_total, songs_used, amount_cents,
+        stripe_session_id, stripe_payment_intent, first_order_id)
+      VALUES (${newToken()}, ${order.buyer_email}, ${PACKS[pack].songs}, 1, ${session.amount_total},
+        ${session.id}, ${pi}, ${order.id})
+      RETURNING *`;
+    await sql`UPDATE orders SET pack_id = ${packs[0].id} WHERE id = ${order.id}`;
+    newPack = packs[0];
+    return rows[0];
+  });
+  if (!paid) {
     await logEvent(order.id, "webhook_duplicate", { status: order.status, session: session.id });
+    // Paid by card after the order already used a pack song (two tabs): the card payment is extra.
+    if (order.pack_id && order.amount_cents === 0 && order.stripe_session_id === session.id) {
+      await alertOwner("Order paid twice (pack song + card). Refund the card payment.", {
+        order: order.id,
+        buyer: order.buyer_email,
+        stripe_payment_intent: pi,
+      });
+    }
     return;
   }
   if (order.stripe_session_id && order.stripe_session_id !== session.id) {
@@ -101,10 +131,28 @@ async function handlePaid(session: Stripe.Checkout.Session) {
     amount: session.amount_total,
     discount,
     promo: discount > 0,
+    pack,
     utm: order.utm,
   });
 
+  const pack1 = newPack as Pack | null;
+  if (pack1) await logEvent(order.id, "pack_created", { pack: pack1.id, songs: pack1.songs_total });
+
   after(async () => {
+    if (pack1) {
+      try {
+        await sendPackReceipt({
+          to: order.buyer_email,
+          total: pack1.songs_total,
+          url: packUrl(pack1.token),
+          recipientName: order.recipient_name,
+          packId: pack1.id,
+        });
+      } catch (e) {
+        await logEvent(order.id, "pack_email_failed", { error: String(e) });
+        await alertOwner("Pack receipt email failed", { order: order.id, pack: pack1.id, error: String(e) });
+      }
+    }
     try {
       await runGeneration(order.id, "initial");
     } catch (e) {
@@ -115,12 +163,14 @@ async function handlePaid(session: Stripe.Checkout.Session) {
 }
 
 /**
- * The full $29 USD, or $29 less a Stripe promotion code (down to $0). The discount
- * must account exactly for the difference, so no other amount starts a song.
+ * A single song: the full $29 USD, or $29 less a Stripe promotion code (down to $0). The
+ * discount must account exactly for the difference, so no other amount starts a song.
+ * A pack: exactly its price (promotion codes are off for packs).
  */
-function amountOk(session: Stripe.Checkout.Session): boolean {
+function amountOk(session: Stripe.Checkout.Session, pack: PackSize): boolean {
   if (session.currency !== CURRENCY) return false;
   const total = session.amount_total;
+  if (pack !== 1) return total === PACKS[pack].cents;
   if (total === PRICE_CENTS) return true;
   const subtotal = session.amount_subtotal;
   const discount = session.total_details?.amount_discount ?? 0;

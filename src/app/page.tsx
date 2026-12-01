@@ -30,6 +30,10 @@ const FAQ = [
     a: "Tap \"Send it as a gift\" on your song page. Pick your favorite take, add a note, and text or DM them the gift link. They tap to unwrap it, read your note, hear the song and can save the MP3. They never see the price or your email.",
   },
   {
+    q: "Can I make songs for several people?",
+    a: "Yes. Get a song pack when you check out: 3 songs for $69 or 5 songs for $99. Your first song starts right away, and you make the rest whenever you like from your pack link. Pack songs don't expire.",
+  },
+  {
     q: "Can it sound like a famous singer?",
     a: "No. We don't imitate real artists or use real song titles. Pick a style (power ballad, country, pop-punk, crooner or hip-hop) and we'll nail the vibe.",
   },
@@ -213,6 +217,13 @@ export default function Home() {
           <Link href="/create" className="btn-primary mt-5 w-full">
             Make my song
           </Link>
+        </div>
+        <div className="mx-auto mt-5 max-w-sm rounded-2xl border-2 border-dashed border-ink/40 px-4 py-3">
+          <p className="font-semibold">🎟️ Songs for the whole family?</p>
+          <p className="mt-1 text-sm">
+            <strong>3 songs $69</strong> · <strong>5 songs $99</strong>
+          </p>
+          <p className="mt-1 text-xs text-muted">Pick a pack at checkout. Make the songs whenever you like.</p>
         </div>
       </section>
 

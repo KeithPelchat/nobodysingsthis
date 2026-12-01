@@ -19,6 +19,11 @@ export default function Refunds() {
         purchase with your order email, and we&apos;ll refund you in full. Refunds go back to your original payment
         method and usually show up in 5 to 10 business days.
       </p>
+      <h2>3. Song packs</h2>
+      <p>
+        The same 7 days apply to a song pack, counted from when you bought it. A refunded pack is refunded in full and
+        its unused songs are cancelled. Songs you already made keep working until their links expire.
+      </p>
       <h2>If something goes wrong on our side</h2>
       <p>If we can&apos;t make your song, we&apos;ll refund you in full automatically. You don&apos;t need to ask.</p>
     </LegalPage>

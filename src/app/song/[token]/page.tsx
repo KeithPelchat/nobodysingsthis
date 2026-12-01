@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { getOrderByToken } from "@/lib/db";
+import { getOrderByToken, getPackForOrder } from "@/lib/db";
 import { songView } from "@/lib/songView";
 import SongStatus from "@/components/SongStatus";
 
@@ -27,5 +27,5 @@ async function SongLoader({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const order = await getOrderByToken(token);
   if (!order) notFound();
-  return <SongStatus token={token} initial={songView(order)} />;
+  return <SongStatus token={token} initial={songView(order, await getPackForOrder(order))} />;
 }
