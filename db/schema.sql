@@ -65,3 +65,11 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   count        int NOT NULL DEFAULT 0,
   PRIMARY KEY (key, window_start)
 );
+
+-- Gift link (added Dec 2026). The recipient's page uses gift_token, never the buyer's token.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_token      text UNIQUE;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_from       text;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_note       text;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_take       int;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_updated_at timestamptz;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_opened_at  timestamptz;

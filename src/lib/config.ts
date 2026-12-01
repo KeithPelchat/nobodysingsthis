@@ -13,6 +13,10 @@ export const CURRENCY = "usd";
 export const MAX_LYRIC_REGENS = 3; // regenerations after the first draft
 export const MAX_GENERATIONS = 2; // paid generation + one re-roll, never more
 export const MUSIC_RETRIES = 2; // retries after the first failed attempt
+/** Gift link: the "From" name and the note the recipient sees. */
+export const GIFT_FROM_MAX = 40;
+export const GIFT_NOTE_MAX = 300;
+
 export const FILE_TTL_DAYS = 30;
 export const DETAIL_MAX_CHARS = 150;
 export const MAX_DETAILS = 3;

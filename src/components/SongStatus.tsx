@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SongView } from "@/lib/songView";
 import LyricsSheet from "./LyricsSheet";
+import GiftBox from "./GiftBox";
 
 const STAGES = [
   "Payment confirmed 🎉",
@@ -156,6 +157,8 @@ export default function SongStatus({ token, initial }: { token: string; initial:
         </div>
       )}
       {rerollMsg && <p className="mt-3 text-sm font-semibold text-pink-dark">{rerollMsg}</p>}
+
+      <GiftBox token={token} view={view} onChange={setView} />
 
       <LyricsBlock view={view} />
       <p className="mt-6 text-xs text-muted">

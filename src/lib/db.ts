@@ -83,6 +83,12 @@ export type Order = {
   last_error: string | null;
   buyer_emailed_at: Date | null;
   files_deleted_at: Date | null;
+  gift_token: string | null;
+  gift_from: string | null;
+  gift_note: string | null;
+  gift_take: number | null;
+  gift_updated_at: Date | null;
+  gift_opened_at: Date | null;
 };
 
 /** 32 random bytes, URL-safe. Used for draft access and the download link. */
@@ -97,6 +103,12 @@ export function isWellFormedToken(t: string): boolean {
 export async function getOrderByToken(token: string): Promise<Order | null> {
   if (!isWellFormedToken(token)) return null;
   const rows = await db()<Order[]>`SELECT * FROM orders WHERE token = ${token}`;
+  return rows[0] ?? null;
+}
+
+export async function getOrderByGiftToken(giftToken: string): Promise<Order | null> {
+  if (!isWellFormedToken(giftToken)) return null;
+  const rows = await db()<Order[]>`SELECT * FROM orders WHERE gift_token = ${giftToken}`;
   return rows[0] ?? null;
 }
 

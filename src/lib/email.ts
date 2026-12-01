@@ -41,6 +41,9 @@ export async function sendSongReady(opts: { to: string; recipientName: string; l
 Listen and download it here:
 ${opts.link}
 
+Giving it as a gift? On that page, tap "Send it as a gift" to get a link made for ${opts.recipientName}: they unwrap it, see your note, and hear the song.
+${opts.link}#gift
+
 The link works for 30 days, so download the MP3 to keep it.
 Not quite right? The page has one free re-roll: same lyrics, a brand-new take.
 
@@ -50,6 +53,7 @@ ${BRAND.name}`;
   const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a">
 <p>Your custom song for <strong>${esc(opts.recipientName)}</strong> is ready!</p>
 <p><a href="${esc(opts.link)}" style="display:inline-block;background:#e0457b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Listen and download</a></p>
+<p>Giving it as a gift? <a href="${esc(opts.link)}#gift" style="color:#b92d5f;font-weight:600">Send it as a gift 🎁</a> to get a link made for ${esc(opts.recipientName)}: they unwrap it, see your note, and hear the song.</p>
 <p>The link works for 30 days, so download the MP3 to keep it.<br>Not quite right? The page has one free re-roll: same lyrics, a brand-new take.</p>
 <p style="color:#666;font-size:13px">Songs are written and sung by AI.<br>${esc(BRAND.name)}</p></div>`;
   await send({ to: opts.to, subject, text, html, idempotencyKey: `song-ready-${opts.orderId}` });
