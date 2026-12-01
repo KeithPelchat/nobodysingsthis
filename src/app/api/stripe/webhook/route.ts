@@ -26,7 +26,9 @@ export async function POST(req: Request) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded": {
         const session = event.data.object as Stripe.Checkout.Session;
-        if (session.payment_status !== "paid") break; // async methods confirm later
+        // "paid", or a 100%-off promo code ($0, no PaymentIntent). Async methods confirm later.
+        const free = session.payment_status === "no_payment_required" && session.amount_total === 0;
+        if (session.payment_status !== "paid" && !free) break;
         await handlePaid(session);
         break;
       }
@@ -63,8 +65,14 @@ async function handlePaid(session: Stripe.Checkout.Session) {
     await alertOwner("Paid Stripe session for an unknown order", { session: session.id, orderId });
     return;
   }
-  if (session.amount_total !== PRICE_CENTS || session.currency !== CURRENCY) {
-    await logEvent(order.id, "amount_mismatch", { amount: session.amount_total, currency: session.currency });
+  const discount = session.total_details?.amount_discount ?? 0;
+  if (!amountOk(session)) {
+    await logEvent(order.id, "amount_mismatch", {
+      amount: session.amount_total,
+      subtotal: session.amount_subtotal,
+      discount,
+      currency: session.currency,
+    });
     await alertOwner("Payment amount mismatch (no song started)", {
       order: order.id,
       amount: session.amount_total,
@@ -88,7 +96,13 @@ async function handlePaid(session: Stripe.Checkout.Session) {
   if (order.stripe_session_id && order.stripe_session_id !== session.id) {
     await logEvent(order.id, "session_mismatch", { expected: order.stripe_session_id, got: session.id });
   }
-  await logEvent(order.id, "paid", { session: session.id, amount: session.amount_total, utm: order.utm });
+  await logEvent(order.id, "paid", {
+    session: session.id,
+    amount: session.amount_total,
+    discount,
+    promo: discount > 0,
+    utm: order.utm,
+  });
 
   after(async () => {
     try {
@@ -98,4 +112,19 @@ async function handlePaid(session: Stripe.Checkout.Session) {
       await alertOwner("Generation crashed", { order: order.id, error: String(e) });
     }
   });
+}
+
+/**
+ * The full $29 USD, or $29 less a Stripe promotion code (down to $0). The discount
+ * must account exactly for the difference, so no other amount starts a song.
+ */
+function amountOk(session: Stripe.Checkout.Session): boolean {
+  if (session.currency !== CURRENCY) return false;
+  const total = session.amount_total;
+  if (total === PRICE_CENTS) return true;
+  const subtotal = session.amount_subtotal;
+  const discount = session.total_details?.amount_discount ?? 0;
+  return (
+    subtotal === PRICE_CENTS && total !== null && total >= 0 && total < PRICE_CENTS && discount === PRICE_CENTS - total
+  );
 }

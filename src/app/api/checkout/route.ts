@@ -55,6 +55,8 @@ export async function POST(req: Request) {
     } else {
       const session = await stripeClient().checkout.sessions.create({
         mode: "payment",
+        // Testers get Stripe promotion codes (created in the Stripe dashboard).
+        allow_promotion_codes: true,
         line_items: [
           {
             quantity: 1,
