@@ -9,6 +9,20 @@ export const BRAND = {
 };
 
 export const PRICE_CENTS = 2900;
+/**
+ * Song packs: pay once, make the songs over time. The first song is made right away;
+ * the rest wait in the pack (no expiry). Prices set by Keith on 2026-11-30 (3 for $69, 5 for $99).
+ */
+export const PACKS = {
+  1: { songs: 1, cents: PRICE_CENTS },
+  3: { songs: 3, cents: 6900 },
+  5: { songs: 5, cents: 9900 },
+} as const;
+export type PackSize = keyof typeof PACKS;
+export const PACK_SIZES = [1, 3, 5] as const;
+export function isPackSize(n: unknown): n is PackSize {
+  return n === 1 || n === 3 || n === 5;
+}
 export const CURRENCY = "usd";
 export const MAX_LYRIC_REGENS = 3; // regenerations after the first draft
 export const MAX_GENERATIONS = 2; // paid generation + one re-roll, never more

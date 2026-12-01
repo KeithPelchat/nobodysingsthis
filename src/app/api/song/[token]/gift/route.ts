@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { db, getOrderByToken, logEvent, newToken, rateLimit, type Order } from "@/lib/db";
+import { db, getOrderByToken, getPackForOrder, logEvent, newToken, rateLimit, type Order } from "@/lib/db";
 import { errorJson, json, serverError } from "@/lib/http";
 import { moderate } from "@/lib/moderation";
 import { isExpired, songView } from "@/lib/songView";
@@ -50,7 +50,7 @@ export async function PUT(req: Request, ctx: RouteContext<"/api/song/[token]/gif
       WHERE id = ${order.id}
       RETURNING *`;
     await logEvent(order.id, order.gift_token ? "gift_updated" : "gift_created", { take });
-    return json(songView(rows[0]));
+    return json(songView(rows[0], await getPackForOrder(rows[0])));
   } catch (e) {
     return serverError(e, "gift");
   }

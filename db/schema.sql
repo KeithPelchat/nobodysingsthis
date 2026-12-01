@@ -73,3 +73,22 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_note       text;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_take       int;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_updated_at timestamptz;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_opened_at  timestamptz;
+
+-- Song packs (added Dec 2026): 3 or 5 songs paid up front, made over time.
+CREATE TABLE IF NOT EXISTS song_packs (
+  id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  token                 text NOT NULL UNIQUE,          -- unguessable; the buyer's pack link
+  buyer_email           text NOT NULL,
+  songs_total           int NOT NULL,
+  songs_used            int NOT NULL DEFAULT 0,
+  amount_cents          int NOT NULL,
+  stripe_session_id     text NOT NULL UNIQUE,
+  stripe_payment_intent text,
+  first_order_id        uuid REFERENCES orders(id),
+  created_at            timestamptz NOT NULL DEFAULT now(),
+  voided_at             timestamptz,                   -- set when the pack is refunded
+  CONSTRAINT pack_songs_cap CHECK (songs_used BETWEEN 0 AND songs_total)
+);
+CREATE INDEX IF NOT EXISTS song_packs_pi_idx ON song_packs (stripe_payment_intent);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS pack_id uuid REFERENCES song_packs(id);
+CREATE INDEX IF NOT EXISTS orders_pack_idx ON orders (pack_id);

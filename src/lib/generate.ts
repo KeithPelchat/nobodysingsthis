@@ -1,4 +1,5 @@
-import { db, logEvent, type Order, type Take } from "./db";
+import { db, getPackForOrder, logEvent, packSongsLeft, type Order, type Take } from "./db";
+import { packUrl } from "./songView";
 import { composeTake, MusicError } from "./music";
 import { saveSong } from "./storage";
 import { alertOwner, sendSongReady } from "./email";
@@ -86,11 +87,14 @@ export async function executeGeneration(order: Order, kind: GenerationKind): Pro
         WHERE id = ${order.id}`;
       await logEvent(order.id, "delivered", { takes: takes.length });
       try {
+        const pack = await getPackForOrder(order);
+        const left = pack ? packSongsLeft(pack) : 0;
         await sendSongReady({
           to: order.buyer_email,
           recipientName: order.recipient_name,
           link: `${BRAND.siteUrl}/song/${order.token}`,
           orderId: order.id,
+          pack: pack && left > 0 ? { url: packUrl(pack.token), left, total: pack.songs_total } : undefined,
         });
         await sql`UPDATE orders SET buyer_emailed_at = now() WHERE id = ${order.id}`;
         await logEvent(order.id, "buyer_emailed");

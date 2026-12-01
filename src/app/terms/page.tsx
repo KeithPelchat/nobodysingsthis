@@ -42,7 +42,10 @@ export default function Terms() {
       </p>
       <h2>Payment</h2>
       <p>
-        The price is $29 USD per song, charged by Stripe when you check out. We never see or store your card details.
+        The price is $29 USD per song, or $69 USD for a 3-song pack and $99 USD for a 5-song pack, charged by Stripe
+        when you check out. We never see or store your card details. The first song in a pack is made right away; you
+        make the others whenever you like from your pack link, and they don&apos;t expire. Each pack song works like a
+        single song, including its free re-roll and 30-day download link.
         Applicable sales tax may be added where required.
       </p>
       <h2>Availability and liability</h2>

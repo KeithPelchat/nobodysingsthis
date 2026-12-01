@@ -119,6 +119,7 @@ export default function SongStatus({ token, initial }: { token: string; initial:
           </div>
           <p className="mt-3 font-semibold">{stage}</p>
         </div>
+        <PackNote view={view} />
         {view.lyrics && <LyricsBlock view={view} />}
       </Card>
     );
@@ -160,6 +161,8 @@ export default function SongStatus({ token, initial }: { token: string; initial:
 
       <GiftBox token={token} view={view} onChange={setView} />
 
+      <PackNote view={view} />
+
       <LyricsBlock view={view} />
       <p className="mt-6 text-xs text-muted">
         Written and sung by AI. Download your MP3: this page works until{" "}
@@ -171,6 +174,23 @@ export default function SongStatus({ token, initial }: { token: string; initial:
 
 function Card({ children }: { children: React.ReactNode }) {
   return <div className="mt-2 rounded-3xl border-2 border-ink bg-card p-5 shadow-[0_6px_0_var(--ink)]">{children}</div>;
+}
+
+/** "You have N songs left in your pack": the way back to make the next one. */
+function PackNote({ view }: { view: SongView }) {
+  if (!view.pack || view.pack.left <= 0) return null;
+  const { left, total, url } = view.pack;
+  return (
+    <div className="mt-6 rounded-2xl bg-ink p-4 text-cream">
+      <p className="font-semibold">
+        🎟️ You have {left} of {total} songs left in your pack
+      </p>
+      <p className="mt-1 text-sm opacity-90">Make the next one now or any time. They don&apos;t expire, and we emailed you the link.</p>
+      <a href={url} className="btn-primary mt-3 w-full">
+        🎵 Make your next song
+      </a>
+    </div>
+  );
 }
 
 function LyricsBlock({ view }: { view: SongView }) {

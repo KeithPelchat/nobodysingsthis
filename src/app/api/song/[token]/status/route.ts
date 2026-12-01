@@ -1,4 +1,4 @@
-import { getOrderByToken } from "@/lib/db";
+import { getOrderByToken, getPackForOrder } from "@/lib/db";
 import { errorJson, json } from "@/lib/http";
 import { songView } from "@/lib/songView";
 
@@ -7,5 +7,5 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/song/[token]/st
   const { token } = await ctx.params;
   const order = await getOrderByToken(token);
   if (!order) return errorJson("Not found", 404);
-  return json(songView(order));
+  return json(songView(order, await getPackForOrder(order)));
 }

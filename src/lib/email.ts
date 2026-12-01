@@ -34,8 +34,22 @@ async function send(mail: Mail): Promise<void> {
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-export async function sendSongReady(opts: { to: string; recipientName: string; link: string; orderId: string }) {
+export async function sendSongReady(opts: {
+  to: string;
+  recipientName: string;
+  link: string;
+  orderId: string;
+  /** Set when the song came from a pack that still has songs left. */
+  pack?: { url: string; left: number; total: number };
+}) {
   const subject = `Your song for ${opts.recipientName} is ready 🎵`;
+  const p = opts.pack;
+  const packText = p
+    ? `\nYou have ${p.left} of ${p.total} songs left in your pack. They don't expire. Make the next one here (keep this link, it's your pack):\n${p.url}\n`
+    : "";
+  const packHtml = p
+    ? `<p style="background:#1d1530;color:#fff8ef;padding:12px 16px;border-radius:16px">🎟️ You have <strong>${p.left} of ${p.total}</strong> songs left in your pack. They don't expire.<br><a href="${esc(p.url)}" style="color:#ffc94a;font-weight:600">Make your next song</a> (keep this link, it's your pack)</p>`
+    : "";
   const text = `Your custom song for ${opts.recipientName} is ready!
 
 Listen and download it here:
@@ -46,7 +60,7 @@ ${opts.link}#gift
 
 The link works for 30 days, so download the MP3 to keep it.
 Not quite right? The page has one free re-roll: same lyrics, a brand-new take.
-
+${packText}
 Songs are written and sung by AI.
 
 ${BRAND.name}`;
@@ -55,8 +69,30 @@ ${BRAND.name}`;
 <p><a href="${esc(opts.link)}" style="display:inline-block;background:#e0457b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Listen and download</a></p>
 <p>Giving it as a gift? <a href="${esc(opts.link)}#gift" style="color:#b92d5f;font-weight:600">Send it as a gift 🎁</a> to get a link made for ${esc(opts.recipientName)}: they unwrap it, see your note, and hear the song.</p>
 <p>The link works for 30 days, so download the MP3 to keep it.<br>Not quite right? The page has one free re-roll: same lyrics, a brand-new take.</p>
+${packHtml}
 <p style="color:#666;font-size:13px">Songs are written and sung by AI.<br>${esc(BRAND.name)}</p></div>`;
   await send({ to: opts.to, subject, text, html, idempotencyKey: `song-ready-${opts.orderId}` });
+}
+
+/** Sent when a pack is bought, so the pack link reaches the buyer even if song 1 has trouble. */
+export async function sendPackReceipt(opts: { to: string; total: number; url: string; recipientName: string; packId: string }) {
+  const left = opts.total - 1;
+  const subject = `Your ${opts.total}-song pack 🎟️`;
+  const text = `Thanks for getting a ${opts.total}-song pack!
+
+Your song for ${opts.recipientName} is being made now. We'll email you when it's ready.
+
+You have ${left} more songs to make, whenever you like. They don't expire. Keep this link, it's your pack:
+${opts.url}
+
+${BRAND.name}`;
+  const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a">
+<p>Thanks for getting a <strong>${opts.total}-song pack</strong>!</p>
+<p>Your song for <strong>${esc(opts.recipientName)}</strong> is being made now. We'll email you when it's ready.</p>
+<p>You have <strong>${left} more songs</strong> to make, whenever you like. They don't expire. Keep this link, it's your pack:</p>
+<p><a href="${esc(opts.url)}" style="display:inline-block;background:#e0457b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Open my song pack</a></p>
+<p style="color:#666;font-size:13px">${esc(BRAND.name)}</p></div>`;
+  await send({ to: opts.to, subject, text, html, idempotencyKey: `pack-receipt-${opts.packId}` });
 }
 
 /** Alert Keith. Never throws: an alert failure must not break the order flow. */

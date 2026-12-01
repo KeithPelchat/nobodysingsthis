@@ -315,6 +315,77 @@ let giftToken;
   check("promo", "Unpaid session starts nothing", ["draft", "checkout"].includes((await order(fakeFreeT)).status));
 }
 
+// Song packs: pay once for 3 or 5 songs, make the rest later with the pack link
+{
+  const draft = async (name, ip) => (await api("/api/lyrics", { method: "POST", body: form({ recipientName: name }), ip })).data.token;
+  const sendEvent = async (type, object) => {
+    const payload = JSON.stringify({ id: `evt_${Math.random().toString(36).slice(2)}`, object: "event", type, data: { object } });
+    const header = stripe.webhooks.generateTestHeaderString({ payload, secret: WH });
+    return (await fetch(`${BASE}/api/stripe/webhook`, { method: "POST", headers: { "Content-Type": "application/json", "stripe-signature": header }, body: payload })).status;
+  };
+
+  const p1 = await draft("Packone", "10.0.0.31");
+  const co = await api("/api/checkout", { method: "POST", body: { token: p1, pack: 3 } });
+  const badSize = await api("/api/checkout", { method: "POST", body: { token: p1, pack: 4 } });
+  check("pack", "Checkout opens for a 3-pack and refuses other pack sizes", co.status === 200 && badSize.status === 400);
+  const o1 = await order(p1);
+  const meta = { order_id: o1.id, pack: "3" };
+  await sendWebhook(o1, { amount_total: 2900, metadata: meta });
+  await sendWebhook(o1, { payment_status: "no_payment_required", amount_total: 0, amount_subtotal: 6900, total_details: { amount_discount: 6900 }, payment_intent: null, metadata: meta });
+  await sleep(1500);
+  const o1b = await order(p1);
+  check("pack", "A 3-pack paid at $29, or with a 100%-off code, starts nothing", ["draft", "checkout"].includes(o1b.status) && !o1b.pack_id);
+
+  const s1 = await sendWebhook(o1, { amount_total: 6900, metadata: meta });
+  const s1dup = await sendWebhook(o1, { amount_total: 6900, metadata: meta });
+  const done1 = await waitFor(p1, (v) => v.status === "delivered", 20000);
+  const packs = await sql`SELECT * FROM song_packs WHERE first_order_id = ${o1.id}`;
+  const pk = packs[0];
+  const o1c = await order(p1);
+  check("pack", "Paying $69 makes song 1 and a 3-song pack (once, even if Stripe retries)", s1 === 200 && s1dup === 200 && Boolean(done1) && packs.length === 1 && pk.songs_total === 3 && pk.songs_used === 1 && o1c.pack_id === pk.id && o1c.amount_cents === 6900);
+  check("pack", "Song page shows 2 of 3 songs left with the pack link", done1?.pack?.left === 2 && done1?.pack?.total === 3 && done1?.pack?.url?.endsWith(`/pack/${pk.token}`));
+  const receipt = outbox().find((m) => /3-song pack/.test(m.subject) && m.text.includes(`/pack/${pk.token}`));
+  const ready = outbox().find((m) => /ready/.test(m.subject) && m.text.includes(`/song/${p1}`));
+  check("pack", "Buyer gets a pack email and a song-ready email, both with the pack link", Boolean(receipt) && Boolean(ready) && ready.text.includes(`/pack/${pk.token}`) && ready.text.includes("2 of 3"));
+  const info = await api(`/api/pack/${pk.token}`);
+  const pageHtml = await (await fetch(`${BASE}/pack/${pk.token}`)).text();
+  check("pack", "Pack page shows songs left and the songs made", info.data?.left === 2 && pageHtml.includes("2 songs left") && pageHtml.includes("Packone") && pageHtml.includes(`/create?pack=${pk.token}`));
+
+  const p2 = await draft("Packtwo", "10.0.0.32");
+  const r2 = await api("/api/pack/redeem", { method: "POST", body: { token: p2, pack: pk.token } });
+  const r2again = await api("/api/pack/redeem", { method: "POST", body: { token: p2, pack: pk.token } });
+  const done2 = await waitFor(p2, (v) => v.status === "delivered", 20000);
+  const o2 = await order(p2);
+  const pkAfter2 = (await sql`SELECT * FROM song_packs WHERE id = ${pk.id}`)[0];
+  check("pack", "Using a pack song makes the song with no payment, and only uses one song", r2.status === 200 && r2again.status === 200 && Boolean(done2) && o2.amount_cents === 0 && o2.pack_id === pk.id && pkAfter2.songs_used === 2 && done2.pack?.left === 1);
+
+  const p3 = await draft("Packthree", "10.0.0.33");
+  const r3 = await api("/api/pack/redeem", { method: "POST", body: { token: p3, pack: pk.token } });
+  const p4 = await draft("Packfour", "10.0.0.34");
+  const r4 = await api("/api/pack/redeem", { method: "POST", body: { token: p4, pack: pk.token } });
+  const o4 = await order(p4);
+  check("pack", "A 4th song from a 3-pack is refused and the draft stays unpaid", r3.status === 200 && r4.status === 409 && o4.status === "draft" && !o4.pack_id, r4.data?.error);
+  const guess = await api("/api/pack/redeem", { method: "POST", body: { token: p4, pack: "C".repeat(43) } });
+  check("pack", "A guessed pack token gets nothing", guess.status === 409 && (await api(`/api/pack/${"C".repeat(43)}`)).status === 404);
+  await waitFor(p3, (v) => v.status === "delivered", 20000);
+
+  // Refunding the pack's payment cancels unused songs
+  const q1 = await draft("Packrefund", "10.0.0.35");
+  await api("/api/checkout", { method: "POST", body: { token: q1, pack: 5 } });
+  const qo = await order(q1);
+  await sendWebhook(qo, { amount_total: 9900, metadata: { order_id: qo.id, pack: "5" } });
+  await waitFor(q1, (v) => v.status === "delivered", 20000);
+  const rf = await sendEvent("charge.refunded", { id: "ch_test_pack", object: "charge", refunded: true, payment_intent: `pi_test_${qo.id.slice(0, 8)}` });
+  const qp = (await sql`SELECT * FROM song_packs WHERE first_order_id = ${qo.id}`)[0];
+  const qInfo = await api(`/api/pack/${qp.token}`);
+  const q2 = await draft("Packafter", "10.0.0.36");
+  const qr = await api("/api/pack/redeem", { method: "POST", body: { token: q2, pack: qp.token } });
+  check("pack", "Refunding a 5-pack cancels its unused songs", rf === 200 && qp.songs_total === 5 && Boolean(qp.voided_at) && qInfo.data?.left === 0 && qr.status === 409 && (await order(q1)).status === "refunded");
+
+  const adminHtml = await (await fetch(`${BASE}/api/admin/orders`, { headers: { authorization: "Basic " + Buffer.from(`admin:${process.env.ADMIN_PASSWORD}`).toString("base64") } })).text();
+  check("pack", "Order log shows pack usage", adminHtml.includes("3-pack (3/3 used)") && adminHtml.includes("5-pack (1/5 used, refunded)"));
+}
+
 // Order log is protected
 {
   const no = await fetch(`${BASE}/api/admin/orders`);
