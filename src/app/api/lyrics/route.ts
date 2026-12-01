@@ -58,10 +58,10 @@ export async function POST(req: Request) {
     const sql = db();
     const rows = await sql<Order[]>`
       INSERT INTO orders (token, status, recipient_name, relationship, occasion, tone, style, voice,
-        details, buyer_email, utm, lyrics)
+        details, buyer_email, utm, lyrics, lyrics_versions, lyrics_version)
       VALUES (${token}, 'draft', ${f.recipientName}, ${f.relationship}, ${f.occasion}, ${f.tone},
         ${f.style}, ${f.voice}, ${sql.json(details)}, ${f.buyerEmail.toLowerCase()},
-        ${sql.json(cleanUtm(f.utm))}, ${sql.json(lyrics as never)})
+        ${sql.json(cleanUtm(f.utm))}, ${sql.json(lyrics as never)}, ${sql.json([lyrics] as never)}, 0)
       RETURNING *`;
     await logEvent(rows[0].id, "draft_created", { utm: cleanUtm(f.utm) });
     return json(publicDraft(rows[0]));
@@ -99,7 +99,11 @@ export async function PUT(req: Request) {
       }
     }
     const rows = await sql<Order[]>`
-      UPDATE orders SET lyrics = ${sql.json(lyrics as never)}, lyrics_edited = true, status = 'draft', updated_at = now()
+      UPDATE orders SET lyrics = ${sql.json(lyrics as never)}, lyrics_edited = true, status = 'draft', updated_at = now(),
+        lyrics_versions = CASE
+          WHEN jsonb_array_length(lyrics_versions) > lyrics_version
+            THEN jsonb_set(lyrics_versions, ARRAY[lyrics_version::text], ${sql.json(lyrics as never)})
+          ELSE lyrics_versions END
       WHERE id = ${order.id} AND status IN ('draft', 'checkout')
       RETURNING *`;
     if (!rows[0]) return errorJson("These lyrics are locked because the order is paid.", 409);

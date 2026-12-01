@@ -152,6 +152,18 @@ for (let i = 1; i <= 3; i++) {
   check(7, "Hand-edited lyrics with an artist or drugs are blocked", blocked.status === 422 && blocked2.status === 422 && o2.lyrics.title === "Biscuit, You Ham Thief");
 }
 
+// Lyric versions: go back to an earlier version for free, hand edits survive a switch
+{
+  const now = await api(`/api/lyrics?token=${token}`);
+  check("versions", "All 4 lyric versions are kept (first draft + 3 rewrites)", now.data?.versions === 4 && now.data?.version === 3, `${now.data?.versions}/${now.data?.version}`);
+  const back = await api("/api/lyrics/version", { method: "POST", body: { token, version: 0 } });
+  check("versions", "Going back to version 1 restores the first draft without using a rewrite", back.status === 200 && back.data?.version === 0 && JSON.stringify(back.data?.lyrics) === JSON.stringify(d.lyrics) && back.data?.regensLeft === 0);
+  const fwd = await api("/api/lyrics/version", { method: "POST", body: { token, version: 3 } });
+  check("versions", "Hand edits are still there after switching away and back", fwd.status === 200 && fwd.data?.lyrics?.title === "Biscuit, You Ham Thief");
+  const bad = await api("/api/lyrics/version", { method: "POST", body: { token, version: 9 } });
+  check("versions", "A version that doesn't exist is refused", bad.status === 400);
+}
+
 // Checkout (mock) and AC9: visiting success URL without paying starts nothing
 {
   const r = await api("/api/checkout", { method: "POST", body: { token } });

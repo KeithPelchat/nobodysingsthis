@@ -92,3 +92,7 @@ CREATE TABLE IF NOT EXISTS song_packs (
 CREATE INDEX IF NOT EXISTS song_packs_pi_idx ON song_packs (stripe_payment_intent);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS pack_id uuid REFERENCES song_packs(id);
 CREATE INDEX IF NOT EXISTS orders_pack_idx ON orders (pack_id);
+
+-- Lyric versions (added Dec 2026): every generated version, so the buyer can go back to an earlier one.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS lyrics_versions jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS lyrics_version  int   NOT NULL DEFAULT 0;
