@@ -61,3 +61,83 @@ export async function deleteSongs(blobPaths: string[]): Promise<void> {
     blobPaths.map((p) => rm(path.join(localDir(), p.replace(/^songs\//, "")), { force: true })),
   );
 }
+
+// ---- Generic private files (photo video add-on: photos, previews, rendered videos) ----
+// Same rules as songs: private blobs in production, ./.data/blob/<path> locally.
+
+const localBlobDir = () => path.join(process.cwd(), ".data", "blob");
+const safeLocal = (p: string) => path.join(localBlobDir(), p.replace(/\.\.+/g, "_"));
+
+export async function saveFile(pathname: string, body: Buffer, contentType: string): Promise<string> {
+  if (blobEnabled()) {
+    const res = await put(pathname, body, { access: "private", contentType, addRandomSuffix: false, allowOverwrite: true });
+    return res.pathname;
+  }
+  const file = safeLocal(pathname);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, body);
+  return pathname;
+}
+
+export type FileRead = {
+  stream: ReadableStream;
+  size: number | null;
+  /** Set when a byte range was asked for and served: "bytes a-b/total". */
+  contentRange: string | null;
+};
+
+/** Read a private file, optionally a byte range ("bytes=0-1023"), for video seeking in Safari. */
+export async function readFileRange(pathname: string, range?: string | null): Promise<FileRead | null> {
+  if (blobEnabled()) {
+    const res = await get(pathname, { access: "private", ...(range ? { headers: { Range: range } } : {}) });
+    if (!res || !res.stream) return null;
+    const cr = res.headers.get("content-range");
+    const len = res.headers.get("content-length");
+    return { stream: res.stream, size: len ? Number(len) : (res.blob.size ?? null), contentRange: cr };
+  }
+  let buf: Buffer;
+  try {
+    buf = await readFile(safeLocal(pathname));
+  } catch {
+    return null;
+  }
+  let contentRange: string | null = null;
+  const m = range ? /^bytes=(\d*)-(\d*)$/.exec(range) : null;
+  if (m && (m[1] || m[2])) {
+    const total = buf.length;
+    let a = m[1] ? Number(m[1]) : total - Number(m[2]);
+    let b = m[1] && m[2] ? Number(m[2]) : total - 1;
+    a = Math.max(0, a);
+    b = Math.min(total - 1, b);
+    if (a <= b) {
+      buf = buf.subarray(a, b + 1);
+      contentRange = `bytes ${a}-${b}/${total}`;
+    }
+  }
+  const bytes = new Uint8Array(buf);
+  return {
+    stream: new ReadableStream({
+      start(c) {
+        c.enqueue(bytes);
+        c.close();
+      },
+    }),
+    size: bytes.length,
+    contentRange,
+  };
+}
+
+export async function readFileBuffer(pathname: string): Promise<Buffer | null> {
+  const r = await readFileRange(pathname);
+  if (!r) return null;
+  return Buffer.from(await new Response(r.stream).arrayBuffer());
+}
+
+export async function deleteFiles(pathnames: string[]): Promise<void> {
+  if (!pathnames.length) return;
+  if (blobEnabled()) {
+    for (let i = 0; i < pathnames.length; i += 100) await del(pathnames.slice(i, i + 100));
+    return;
+  }
+  await Promise.all(pathnames.map((p) => rm(safeLocal(p), { force: true })));
+}

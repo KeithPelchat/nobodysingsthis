@@ -3,6 +3,8 @@ import { errorJson, json } from "@/lib/http";
 import { deleteSongs } from "@/lib/storage";
 import { alertOwner } from "@/lib/email";
 import { checkMusicBudget } from "@/lib/budget";
+import { deleteFiles } from "@/lib/storage";
+import { videoBlobPaths, type Video } from "@/lib/video/db";
 
 export const maxDuration = 60;
 
@@ -42,6 +44,36 @@ export async function GET(req: Request) {
     await alertOwner("Paid order never started generating", { order: o.id, buyer: o.buyer_email });
   }
 
+  // 3b. Photo videos: delete photos and videos with the song (30 days after it was made). A video
+  //     held as possible child abuse material is kept for the report and flagged to Keith instead.
+  const videoGone = await sql<Video[]>`
+    SELECT v.* FROM videos v JOIN orders o ON o.id = v.order_id
+    WHERE v.files_deleted_at IS NULL AND jsonb_array_length(v.photos) > 0
+      AND (o.expires_at < now() OR o.files_deleted_at IS NOT NULL OR v.status = 'refunded' AND v.updated_at < now() - interval '30 days')
+    LIMIT 200`;
+  let videosDeleted = 0;
+  for (const v of videoGone) {
+    // Kept for a CyberTipline report (see the runbook on /api/admin/videos). Never auto-deleted.
+    if ((v.analysis?.reviews ?? []).some((r) => r.safety === "minor_sexual")) continue;
+    await deleteFiles(videoBlobPaths(v));
+    await sql`UPDATE videos SET files_deleted_at = now() WHERE id = ${v.id}`;
+    await logEvent(v.order_id, "video_files_deleted", { video: v.id });
+    videosDeleted++;
+  }
+
+  // 3c. A render or photo check that died (function timeout) without moving on.
+  const stuckVideos = await sql<Video[]>`
+    UPDATE videos SET status = CASE WHEN status = 'analyzing' THEN 'paid' ELSE 'failed' END,
+      last_error = COALESCE(last_error, 'Timed out'), rendering_since = NULL, updated_at = now()
+    WHERE (status = 'rendering' AND rendering_since < now() - interval '30 minutes')
+       OR (status = 'analyzing' AND updated_at < now() - interval '15 minutes')
+       OR (status = 'queued' AND updated_at < now() - interval '30 minutes')
+    RETURNING *`;
+  for (const v of stuckVideos) {
+    await logEvent(v.order_id, "video_stuck", { video: v.id, now: v.status });
+    if (v.status === "failed") await alertOwner("Photo video stuck while rendering", { video: v.id, admin: "/api/admin/videos" });
+  }
+
   // 4. Remove abandoned drafts older than 30 days (store only what an order needs).
   const drafts = await sql`DELETE FROM orders WHERE status IN ('draft', 'checkout') AND created_at < now() - interval '30 days'`;
   await sql`DELETE FROM rate_limits WHERE window_start < now() - interval '2 days'`;
@@ -52,6 +84,8 @@ export async function GET(req: Request) {
     stuck: stuck.length,
     unstarted: unstarted.length,
     draftsDeleted: drafts.count,
+    videosDeleted,
+    stuckVideos: stuckVideos.length,
     budget,
   });
 }

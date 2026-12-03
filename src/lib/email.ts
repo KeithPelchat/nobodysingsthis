@@ -116,3 +116,46 @@ export async function alertOwner(subject: string, lines: Record<string, unknown>
     console.error("alertOwner failed", subject, e);
   }
 }
+
+/** After the $29 video payment: the private link to upload photos. */
+export async function sendVideoUploadLink(opts: { to: string; recipientName: string; link: string; videoId: string }) {
+  const subject = `Add your photos for ${opts.recipientName}'s video 📸`;
+  const text = `Thanks for getting the photo video!
+
+Next step: pick 8 to 30 photos for ${opts.recipientName}'s song. You'll see which photo goes with which lyric line before we make it.
+${opts.link}
+
+Keep this link, it's your video page. The finished video comes about 15 minutes after you approve your photos.
+
+${BRAND.name}`;
+  const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a">
+<p>Thanks for getting the photo video!</p>
+<p>Next step: pick 8 to 30 photos for <strong>${esc(opts.recipientName)}</strong>'s song. You'll see which photo goes with which lyric line before we make it.</p>
+<p><a href="${esc(opts.link)}" style="display:inline-block;background:#e0457b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Add my photos</a></p>
+<p>Keep this link, it's your video page. The finished video comes about 15 minutes after you approve your photos.</p>
+<p style="color:#666;font-size:13px">${esc(BRAND.name)}</p></div>`;
+  await send({ to: opts.to, subject, text, html, idempotencyKey: `video-upload-${opts.videoId}` });
+}
+
+/** The video is rendered. */
+export async function sendVideoReady(opts: { to: string; recipientName: string; link: string; videoId: string; gift: boolean }) {
+  const subject = `Your video for ${opts.recipientName} is ready 🎬`;
+  const giftLine = opts.gift
+    ? `It's also on ${opts.recipientName}'s gift page now, with a "Watch the video" button.`
+    : `Sending the song as a gift? The gift link will show the video too.`;
+  const text = `Your photo video for ${opts.recipientName} is ready!
+
+Watch and download it here (phone size and TV size):
+${opts.link}
+
+${giftLine}
+The link works until the song's link expires, so download the video to keep it.
+
+${BRAND.name}`;
+  const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a">
+<p>Your photo video for <strong>${esc(opts.recipientName)}</strong> is ready!</p>
+<p><a href="${esc(opts.link)}" style="display:inline-block;background:#e0457b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Watch and download</a></p>
+<p>${esc(giftLine)}<br>The link works until the song's link expires, so download the video to keep it.</p>
+<p style="color:#666;font-size:13px">${esc(BRAND.name)}</p></div>`;
+  await send({ to: opts.to, subject, text, html, idempotencyKey: `video-ready-${opts.videoId}` });
+}

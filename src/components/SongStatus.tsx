@@ -161,6 +161,8 @@ export default function SongStatus({ token, initial }: { token: string; initial:
 
       <GiftBox token={token} view={view} onChange={setView} />
 
+      <VideoBox token={token} view={view} />
+
       <PackNote view={view} />
 
       <LyricsBlock view={view} />
@@ -202,5 +204,63 @@ function LyricsBlock({ view }: { view: SongView }) {
         <LyricsSheet lyrics={view.lyrics} breakLabel={view.breakLabel} />
       </div>
     </details>
+  );
+}
+
+const VIDEO_STATUS: Record<string, string> = {
+  paid: "Waiting for your photos",
+  analyzing: "Checking your photos",
+  storyboard: "Waiting for you to approve the storyboard",
+  queued: "Being made now",
+  rendering: "Being made now",
+  held: "Getting a quick check from our team",
+  delivered: "Ready to watch 🎉",
+  failed: "We hit a snag. We've been alerted",
+  refunded: "Refunded",
+};
+
+/** The photo video add-on: an offer on a delivered song, or the way back to the video page. */
+function VideoBox({ token, view }: { token: string; view: SongView }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const v = view.video;
+  if (!v) return null;
+  if (!v.offer && v.url) {
+    return (
+      <div className="mt-6 rounded-2xl border-2 border-ink bg-sun/30 p-4">
+        <p className="font-semibold">🎬 Your photo video</p>
+        <p className="text-sm text-muted">{VIDEO_STATUS[v.status ?? ""] ?? "In progress"}</p>
+        <a href={v.url} className="btn-primary mt-3 w-full">
+          {v.status === "delivered" ? "Watch my video" : v.status === "paid" ? "Add my photos" : "Open my video page"}
+        </a>
+      </div>
+    );
+  }
+  async function buy() {
+    setBusy(true);
+    setMsg("");
+    try {
+      const r = await fetch(`/api/song/${token}/video/checkout`, { method: "POST" });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && data.url) window.location.href = data.url;
+      else setMsg(data.error || "Couldn't open checkout. Please try again.");
+    } catch {
+      setMsg("Couldn't open checkout. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt-6 rounded-2xl border-2 border-ink bg-sun/30 p-4">
+      <p className="font-display text-xl font-bold">🎬 Turn it into a photo video</p>
+      <p className="mt-1 text-sm">
+        Add 8 to 30 photos of {view.recipientName}. We set them to the whole song with the lyrics on screen, in phone
+        and TV sizes. You approve which photo goes with which line first.
+      </p>
+      <button type="button" onClick={buy} disabled={busy} className="btn-primary mt-3 w-full">
+        {busy ? "Opening checkout…" : `Make a photo video (${v.price})`}
+      </button>
+      {msg && <p className="mt-2 text-sm font-semibold text-pink-dark">{msg}</p>}
+    </div>
   );
 }

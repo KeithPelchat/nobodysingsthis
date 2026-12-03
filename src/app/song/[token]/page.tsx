@@ -1,3 +1,4 @@
+import { getVideoForOrder } from "@/lib/video/db";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
@@ -27,5 +28,5 @@ async function SongLoader({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const order = await getOrderByToken(token);
   if (!order) notFound();
-  return <SongStatus token={token} initial={songView(order, await getPackForOrder(order))} />;
+  return <SongStatus token={token} initial={songView(order, await getPackForOrder(order), await getVideoForOrder(order.id))} />;
 }

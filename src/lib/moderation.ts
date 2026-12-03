@@ -149,3 +149,9 @@ export async function moderate(
   const field = p.field in fields ? p.field : Object.keys(fields)[0];
   return { ok: false, field, category: p.category, message: friendlyMessage(p.category, labels[field]) };
 }
+
+/** Which of `terms` appear in `text` as whole words (same matching as quickCheck). */
+export function findTerms(text: string, terms: string[]): string[] {
+  const norm = normalize(text);
+  return terms.filter((t) => hasTerm(norm, [t]));
+}

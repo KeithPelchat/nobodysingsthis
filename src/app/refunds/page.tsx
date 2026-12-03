@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import LegalPage from "@/components/LegalPage";
 import { BRAND, managedPayments } from "@/lib/config";
+import { videoAddonEnabled } from "@/lib/video/config";
 
 export const metadata: Metadata = { title: "Refund policy" };
 
@@ -25,6 +26,16 @@ export default function Refunds() {
         The same 7 days apply to a song pack, counted from when you bought it. A refunded pack is refunded in full and
         its unused songs are cancelled. Songs you already made keep working until their links expire.
       </p>
+      {videoAddonEnabled() && (
+        <>
+          <h2>4. Photo videos</h2>
+          <p>
+            The same 7 days apply to a photo video, counted from when you bought it. If you haven&apos;t approved your
+            photos yet, or we can&apos;t make your video, we refund it in full. Refunding a video doesn&apos;t affect your
+            song.
+          </p>
+        </>
+      )}
       <h2>If something goes wrong on our side</h2>
       <p>If we can&apos;t make your song, we&apos;ll refund you in full automatically. You don&apos;t need to ask.</p>
     </LegalPage>

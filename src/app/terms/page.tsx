@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LegalPage from "@/components/LegalPage";
 import { BRAND, managedPayments, TAX_BEHAVIOR } from "@/lib/config";
+import { videoAddonEnabled } from "@/lib/video/config";
 
 export const metadata: Metadata = { title: "Terms" };
 const OWNER = process.env.NEXT_PUBLIC_LEGAL_NAME || BRAND.name;
 
 export default function Terms() {
+  const video = videoAddonEnabled();
   return (
-    <LegalPage title="Terms of Service" updated="December 1, 2026">
+    <LegalPage title="Terms of Service" updated={video ? "December 3, 2026" : "December 1, 2026"}>
       <p>
         These terms cover your use of {BRAND.name} (&ldquo;we&rdquo;, &ldquo;us&rdquo;), operated by {OWNER}. By
         ordering a song you agree to them.
@@ -19,6 +21,20 @@ export default function Terms() {
         by AI. You see and approve the lyrics before you pay. After payment you get a private page with your song as
         an MP3 (one take, plus one free re-roll) and the lyrics. The page and files are available for 30 days.
       </p>
+      {video && (
+        <>
+          <h2>Photo videos</h2>
+          <p>
+            After your song is ready you can buy a photo video for $29 USD. You upload 8 to 30 photos, approve which photo
+            goes with which part of the song, and we make an MP4 video in phone and TV sizes, usually within about 15
+            minutes. By uploading, you confirm the photos are yours or you have permission to use them, and that none are
+            explicit, violent or hateful. We may hold a video for a person to review, refuse photos that break these
+            rules, and report illegal content to the authorities. You keep the rights you have in your photos; you give us
+            permission to use them only to make and deliver your video, and, only if you tick the separate box, to show the
+            finished video in our own posts and ads. To have a photo or video taken down, email us.
+          </p>
+        </>
+      )}
       <h2>What you can do with your song</h2>
       <p>
         You may download, keep, play and share your song for personal use, including as a gift and on social media.
@@ -42,7 +58,8 @@ export default function Terms() {
       </p>
       <h2>Payment</h2>
       <p>
-        The price is $29 USD per song, or $69 USD for a 3-song pack and $99 USD for a 5-song pack.{" "}
+        The price is $29 USD per song, or $69 USD for a 3-song pack and $99 USD for a 5-song pack.
+        {video ? " A photo video is $29 USD per song." : ""}{" "}
         {managedPayments()
           ? "Your purchase is sold and charged by Link (part of Stripe), the seller of record, which handles sales tax, VAT and payment disputes. Link sends your receipt."
           : "Stripe charges you when you check out."}{" "}

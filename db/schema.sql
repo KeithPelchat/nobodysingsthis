@@ -96,3 +96,37 @@ CREATE INDEX IF NOT EXISTS orders_pack_idx ON orders (pack_id);
 -- Lyric versions (added Dec 2026): every generated version, so the buyer can go back to an earlier one.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS lyrics_versions jsonb NOT NULL DEFAULT '[]';
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS lyrics_version  int   NOT NULL DEFAULT 0;
+
+-- Photo video add-on (added Dec 2026): one $29 video per song order, made from the buyer's photos.
+CREATE TABLE IF NOT EXISTS videos (
+  id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id              uuid NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+  token                 text NOT NULL UNIQUE,          -- unguessable; the buyer's video page /video/<token>
+  -- checkout | paid (uploading) | analyzing | storyboard | queued | rendering | held | delivered | failed | refunded
+  status                text NOT NULL DEFAULT 'checkout',
+  created_at            timestamptz NOT NULL DEFAULT now(),
+  updated_at            timestamptz NOT NULL DEFAULT now(),
+  stripe_session_id     text UNIQUE,
+  stripe_payment_intent text,
+  amount_cents          int,
+  paid_at               timestamptz,
+  photos                jsonb NOT NULL DEFAULT '[]',   -- [{id, path, thumb, w, h, bytes, at}]
+  analysis              jsonb,                         -- Claude's per-photo flags, subject boxes, proposed order
+  storyboard            jsonb,                         -- {order: [photo ids], take, captions}
+  ad_optin              boolean NOT NULL DEFAULT false,
+  rights_ok_at          timestamptz,                   -- buyer ticked "my photos, nothing explicit"
+  approved_at           timestamptz,
+  render_attempts       int NOT NULL DEFAULT 0,
+  rendering_since       timestamptz,
+  release_checks        boolean NOT NULL DEFAULT false, -- Keith reviewed a hold: render without stopping again
+  held_reason           text,
+  timing                jsonb,                         -- line times and the take's transcript (for review)
+  outputs               jsonb NOT NULL DEFAULT '{}',   -- {"9x16": {path, poster, bytes}, "16x9": {...}}
+  last_error            text,
+  delivered_at          timestamptz,
+  buyer_emailed_at      timestamptz,
+  files_deleted_at      timestamptz,
+  CONSTRAINT video_render_cap CHECK (render_attempts BETWEEN 0 AND 4)
+);
+CREATE INDEX IF NOT EXISTS videos_status_idx ON videos (status);
+CREATE INDEX IF NOT EXISTS videos_pi_idx ON videos (stripe_payment_intent);

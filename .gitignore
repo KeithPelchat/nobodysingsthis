@@ -43,3 +43,6 @@ next-env.d.ts
 
 # local test data
 /.data
+
+# python bytecode (video engine)
+__pycache__/

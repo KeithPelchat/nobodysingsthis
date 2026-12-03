@@ -4,9 +4,11 @@ import { db, getOrderById, logEvent, newToken, type Order, type Pack } from "@/l
 import { errorJson, json } from "@/lib/http";
 import { verifyWebhook } from "@/lib/stripe";
 import { runGeneration } from "@/lib/generate";
-import { alertOwner, sendPackReceipt } from "@/lib/email";
+import { alertOwner, sendPackReceipt, sendVideoUploadLink } from "@/lib/email";
 import { packUrl } from "@/lib/songView";
-import { CURRENCY, isPackSize, PACKS, type PackSize } from "@/lib/config";
+import { BRAND, CURRENCY, isPackSize, PACKS, type PackSize } from "@/lib/config";
+import { VIDEO_PRICE_CENTS } from "@/lib/video/config";
+import type { Video } from "@/lib/video/db";
 
 // Generation runs after we answer Stripe, so allow time for ElevenLabs plus retries.
 export const maxDuration = 300;
@@ -27,6 +29,11 @@ export async function POST(req: Request) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded": {
         const session = event.data.object as Stripe.Checkout.Session;
+        if (session.metadata?.kind === "video") {
+          // The photo video add-on: only a fully paid session at exactly the video price counts.
+          if (session.payment_status === "paid") await handleVideoPaid(session);
+          break;
+        }
         // "paid", or a 100%-off promo code ($0, no PaymentIntent). Async methods confirm later.
         const free = session.payment_status === "no_payment_required" && session.amount_total === 0;
         if (session.payment_status !== "paid" && !free) break;
@@ -46,6 +53,11 @@ export async function POST(req: Request) {
             UPDATE song_packs SET voided_at = now()
             WHERE stripe_payment_intent = ${pi} AND voided_at IS NULL RETURNING *`;
           if (packs[0]) await logEvent(packs[0].first_order_id, "pack_voided", { pack: packs[0].id, charge: charge.id });
+          // A refunded photo video stops wherever it is (no render starts after this).
+          const vids = await db()<Video[]>`
+            UPDATE videos SET status = 'refunded', updated_at = now()
+            WHERE stripe_payment_intent = ${pi} AND status <> 'refunded' RETURNING *`;
+          if (vids[0]) await logEvent(vids[0].order_id, "video_refunded", { video: vids[0].id, charge: charge.id });
         }
         break;
       }
@@ -192,4 +204,69 @@ function amountOk(session: Stripe.Checkout.Session, pack: PackSize): boolean {
   const total = session.amount_total;
   if (pack !== 1 && discount !== 0) return false;
   return total !== null && discount >= 0 && discount <= subtotal && total >= subtotal - discount;
+}
+
+/**
+ * The $29 photo video. Exactly the video price in USD, no discount (promotion codes are off),
+ * or nothing unlocks. Idempotent: only a video still at checkout moves to paid.
+ */
+async function handleVideoPaid(session: Stripe.Checkout.Session) {
+  const videoId = session.metadata?.video_id || session.client_reference_id;
+  const rows0 = videoId ? await db()<Video[]>`SELECT * FROM videos WHERE id = ${videoId}` : [];
+  const video = rows0[0];
+  if (!video) {
+    await alertOwner("Paid video session for an unknown video", { session: session.id, videoId });
+    return;
+  }
+  const usd = usdAmounts(session);
+  const discount = session.total_details?.amount_discount ?? 0;
+  const total = session.amount_total ?? 0;
+  const subtotal = session.amount_subtotal ?? 0;
+  if (usd.currency !== CURRENCY || usd.subtotal !== VIDEO_PRICE_CENTS || discount !== 0 || total < subtotal) {
+    await logEvent(video.order_id, "video_amount_mismatch", {
+      video: video.id,
+      amount: session.amount_total,
+      subtotal: session.amount_subtotal,
+      discount,
+      currency: session.currency,
+    });
+    await alertOwner("Video payment amount mismatch (upload page not unlocked)", {
+      video: video.id,
+      amount: session.amount_total,
+      currency: session.currency,
+    });
+    return;
+  }
+  const pi = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
+  const rows = await db()<Video[]>`
+    UPDATE videos SET status = 'paid', paid_at = now(), stripe_session_id = ${session.id},
+      stripe_payment_intent = ${pi}, amount_cents = ${usd.total}, updated_at = now()
+    WHERE id = ${video.id} AND status = 'checkout'
+    RETURNING *`;
+  if (!rows[0]) {
+    await logEvent(video.order_id, "video_webhook_duplicate", { video: video.id, status: video.status, session: session.id });
+    if (video.stripe_session_id && video.stripe_session_id !== session.id) {
+      await alertOwner("Video paid twice? A second session completed. Check Stripe and refund one.", {
+        video: video.id,
+        session: session.id,
+        stripe_payment_intent: pi,
+      });
+    }
+    return;
+  }
+  await logEvent(video.order_id, "video_paid", { video: video.id, session: session.id, amount: usd.total });
+  const order = await getOrderById(video.order_id);
+  if (!order) return;
+  after(async () => {
+    try {
+      await sendVideoUploadLink({
+        to: order.buyer_email,
+        recipientName: order.recipient_name,
+        link: `${BRAND.siteUrl}/video/${video.token}`,
+        videoId: video.id,
+      });
+    } catch (e) {
+      await alertOwner("Video upload-link email failed", { video: video.id, error: String(e) });
+    }
+  });
 }
