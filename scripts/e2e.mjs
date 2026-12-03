@@ -365,10 +365,19 @@ let giftToken;
   const o1 = await order(p1);
   const meta = { order_id: o1.id, pack: "3" };
   await sendWebhook(o1, { amount_total: 2900, metadata: meta });
-  await sendWebhook(o1, { payment_status: "no_payment_required", amount_total: 0, amount_subtotal: 6900, total_details: { amount_discount: 6900 }, payment_intent: null, metadata: meta });
+  await sendWebhook(o1, { amount_total: 2900, amount_subtotal: 6900, total_details: { amount_discount: 0 }, metadata: meta });
   await sleep(1500);
   const o1b = await order(p1);
-  check("pack", "A 3-pack paid at $29, or with a 100%-off code, starts nothing", ["draft", "checkout"].includes(o1b.status) && !o1b.pack_id);
+  check("pack", "A 3-pack paid at $29, or $29 with no matching discount, starts nothing", ["draft", "checkout"].includes(o1b.status) && !o1b.pack_id);
+
+  // A 100%-off promotion code on a pack: Stripe sends no_payment_required, $0 and no PaymentIntent.
+  const pf = await draft("Packfree", "10.0.0.35");
+  await api("/api/checkout", { method: "POST", body: { token: pf, pack: 3 } });
+  const of = await order(pf);
+  await sendWebhook(of, { payment_status: "no_payment_required", amount_total: 0, amount_subtotal: 6900, total_details: { amount_discount: 6900 }, payment_intent: null, metadata: { order_id: of.id, pack: "3" } });
+  const freeDone = await waitFor(pf, (v) => v.status === "delivered", 20000);
+  const freePack = (await sql`SELECT * FROM song_packs WHERE first_order_id = ${of.id}`)[0];
+  check("pack", "A 100%-off promotion code on a 3-pack makes song 1 and the pack", Boolean(freeDone) && freePack?.songs_total === 3 && freePack?.amount_cents === 0);
 
   const s1 = await sendWebhook(o1, { amount_total: 6900, metadata: meta });
   const s1dup = await sendWebhook(o1, { amount_total: 6900, metadata: meta });
