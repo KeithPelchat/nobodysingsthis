@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db, getOrderByToken, logEvent, type Order } from "@/lib/db";
 import { errorJson, json, serverError } from "@/lib/http";
 import { stripeClient } from "@/lib/stripe";
-import { BRAND, CURRENCY, isPackSize, mockMode, PACKS } from "@/lib/config";
+import { BRAND, CURRENCY, isPackSize, managedPayments, mockMode, PACKS, STRIPE_TAX_CODE, TAX_BEHAVIOR } from "@/lib/config";
 import { prePayCheck } from "@/lib/prepay";
 
 export const maxDuration = 30;
@@ -41,8 +41,12 @@ export async function POST(req: Request) {
       sessionId = `cs_test_mock_${order.id}_${pack}`;
       url = `${BRAND.siteUrl}/song/${order.token}?paid=1`;
     } else {
+      const managed = managedPayments();
       const session = await stripeClient().checkout.sessions.create({
         mode: "payment",
+        // Managed Payments: Stripe/Link is the seller of record and handles tax, fraud and disputes.
+        // It needs an eligible tax code on the product. Checkout collects the billing address for tax.
+        ...(managed ? { managed_payments: { enabled: true } } : {}),
         // Testers get Stripe promotion codes (created in the Stripe dashboard). Single songs only,
         // so a 100%-off tester code can never unlock a whole pack.
         allow_promotion_codes: pack === 1,
@@ -52,15 +56,18 @@ export async function POST(req: Request) {
             price_data: {
               currency: CURRENCY,
               unit_amount: PACKS[pack].cents,
+              ...(managed ? { tax_behavior: TAX_BEHAVIOR } : {}),
               product_data:
                 pack === 1
                   ? {
                       name: `Custom funny song for ${order.recipient_name}`,
                       description: "AI-written, AI-sung custom song. MP3 download plus lyrics.",
+                      ...(managed ? { tax_code: STRIPE_TAX_CODE } : {}),
                     }
                   : {
                       name: `${pack}-song pack`,
                       description: `${pack} custom funny songs. The first one, for ${order.recipient_name}, starts right away. Make the other ${pack - 1} any time.`,
+                      ...(managed ? { tax_code: STRIPE_TAX_CODE } : {}),
                     },
             },
           },

@@ -6,7 +6,7 @@ import { verifyWebhook } from "@/lib/stripe";
 import { runGeneration } from "@/lib/generate";
 import { alertOwner, sendPackReceipt } from "@/lib/email";
 import { packUrl } from "@/lib/songView";
-import { CURRENCY, isPackSize, PACKS, PRICE_CENTS, type PackSize } from "@/lib/config";
+import { CURRENCY, isPackSize, PACKS, type PackSize } from "@/lib/config";
 
 // Generation runs after we answer Stripe, so allow time for ElevenLabs plus retries.
 export const maxDuration = 300;
@@ -97,14 +97,14 @@ async function handlePaid(session: Stripe.Checkout.Session) {
   const paid = await db().begin(async (sql) => {
     const rows = await sql<Order[]>`
       UPDATE orders SET status = 'paid', paid_at = now(), stripe_session_id = ${session.id},
-        stripe_payment_intent = ${pi}, amount_cents = ${session.amount_total}, updated_at = now()
+        stripe_payment_intent = ${pi}, amount_cents = ${usdAmounts(session).total}, updated_at = now()
       WHERE id = ${order.id} AND status IN ('draft', 'checkout')
       RETURNING *`;
     if (!rows[0] || pack === 1) return rows[0] ?? null;
     const packs = await sql<Pack[]>`
       INSERT INTO song_packs (token, buyer_email, songs_total, songs_used, amount_cents,
         stripe_session_id, stripe_payment_intent, first_order_id)
-      VALUES (${newToken()}, ${order.buyer_email}, ${PACKS[pack].songs}, 1, ${session.amount_total},
+      VALUES (${newToken()}, ${order.buyer_email}, ${PACKS[pack].songs}, 1, ${usdAmounts(session).total},
         ${session.id}, ${pi}, ${order.id})
       RETURNING *`;
     await sql`UPDATE orders SET pack_id = ${packs[0].id} WHERE id = ${order.id}`;
@@ -167,14 +167,29 @@ async function handlePaid(session: Stripe.Checkout.Session) {
  * discount must account exactly for the difference, so no other amount starts a song.
  * A pack: exactly its price (promotion codes are off for packs).
  */
+/**
+ * Amounts in the price's own currency (USD). With Managed Payments, Adaptive Pricing can charge the
+ * buyer in their local currency; Stripe then reports the USD amounts under currency_conversion.
+ */
+function usdAmounts(session: Stripe.Checkout.Session) {
+  const cc = session.currency_conversion;
+  return cc
+    ? { currency: cc.source_currency, subtotal: cc.amount_subtotal, total: cc.amount_total }
+    : { currency: session.currency, subtotal: session.amount_subtotal, total: session.amount_total };
+}
+
+/**
+ * The session must be for this pack's price. The subtotal (before discounts and tax) is checked,
+ * because tax may be added on top and the buyer may pay in another currency. Packs take no discounts;
+ * a single song may use a promotion code (only ones created in our Stripe dashboard exist).
+ */
 function amountOk(session: Stripe.Checkout.Session, pack: PackSize): boolean {
-  if (session.currency !== CURRENCY) return false;
-  const total = session.amount_total;
-  if (pack !== 1) return total === PACKS[pack].cents;
-  if (total === PRICE_CENTS) return true;
-  const subtotal = session.amount_subtotal;
+  const usd = usdAmounts(session);
+  if (usd.currency !== CURRENCY || usd.subtotal !== PACKS[pack].cents) return false;
+  // These three are all in the buyer's currency. Tax only ever adds to the total.
   const discount = session.total_details?.amount_discount ?? 0;
-  return (
-    subtotal === PRICE_CENTS && total !== null && total >= 0 && total < PRICE_CENTS && discount === PRICE_CENTS - total
-  );
+  const subtotal = session.amount_subtotal ?? 0;
+  const total = session.amount_total;
+  if (pack !== 1 && discount !== 0) return false;
+  return total !== null && discount >= 0 && discount <= subtotal && total >= subtotal - discount;
 }

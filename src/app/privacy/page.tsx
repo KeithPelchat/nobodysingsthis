@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import LegalPage from "@/components/LegalPage";
-import { BRAND } from "@/lib/config";
+import { BRAND, managedPayments } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Privacy" };
 
@@ -14,7 +14,11 @@ export default function Privacy() {
         <li>Your email address, so we can send your song.</li>
         <li>The lyrics and the song files we make for you.</li>
         <li>Which ad or post brought you here (campaign tags in the link), so we know which videos work.</li>
-        <li>Payment details are collected by Stripe, not us. We receive only payment status and amount.</li>
+        <li>
+          {managedPayments()
+            ? "Payment details and your billing address (needed for sales tax) are collected by Stripe and Link, not us. We receive only payment status and amount."
+            : "Payment details are collected by Stripe, not us. We receive only payment status and amount."}
+        </li>
       </ul>
       <h2>How we use it</h2>
       <p>

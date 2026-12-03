@@ -24,6 +24,20 @@ export function isPackSize(n: unknown): n is PackSize {
   return n === 1 || n === 3 || n === 5;
 }
 export const CURRENCY = "usd";
+
+/**
+ * Stripe Managed Payments (Stripe/Link is merchant of record: tax, fraud, disputes).
+ * Off unless STRIPE_MANAGED_PAYMENTS=1, so an account without it keeps working.
+ * Docs: https://docs.stripe.com/payments/managed-payments/update-checkout
+ */
+export function managedPayments(): boolean {
+  return process.env.STRIPE_MANAGED_PAYMENTS === "1";
+}
+/** Eligible tax code: Digital Audio Works, downloaded, non-subscription, permanent rights. */
+export const STRIPE_TAX_CODE = process.env.STRIPE_TAX_CODE || "txcd_10401100";
+/** "inclusive": $29 is the all-in price and tax comes out of it. "exclusive": tax is added on top. */
+export const TAX_BEHAVIOR: "inclusive" | "exclusive" =
+  process.env.STRIPE_TAX_BEHAVIOR === "exclusive" ? "exclusive" : "inclusive";
 export const MAX_LYRIC_REGENS = 3; // regenerations after the first draft
 export const MAX_GENERATIONS = 2; // paid generation + one re-roll, never more
 export const MUSIC_RETRIES = 2; // retries after the first failed attempt
