@@ -67,7 +67,8 @@ export async function runVideoJob(videoId: string): Promise<void> {
       const an = await sbx.runCommand({ cmd: PY, args: [`${ROOT}/engine/job.py`, "analyze", `${ROOT}/work`] });
       if (an.exitCode !== 0) throw new Error(`analyze failed: ${(await an.stderr()).slice(-800)}`);
       const analysis = JSON.parse((await sbx.readFileToBuffer({ path: `${ROOT}/work/analysis.json` }))!.toString()) as Analysis;
-      const flags = checkTranscript(analysis.windows, order.lyrics);
+      const sung = analysis.lines.map((l) => ({ start: l.start, end: l.end, text: job.beats[l.beat]?.text ?? "" }));
+      const flags = checkTranscript(analysis.windows, order.lyrics!, sung);
       timing = { lines: analysis.lines, seconds: analysis.seconds, flags, transcript: sampleTranscript(analysis.windows) };
 
       if (flags.length && !video.release_checks) {
