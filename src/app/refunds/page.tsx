@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import LegalPage from "@/components/LegalPage";
-import { BRAND } from "@/lib/config";
+import { BRAND, managedPayments } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Refund policy" };
 
@@ -18,6 +18,7 @@ export default function Refunds() {
         Still not happy? Email <a href={`mailto:${BRAND.supportEmail}`}>{BRAND.supportEmail}</a> within 7 days of your
         purchase with your order email, and we&apos;ll refund you in full. Refunds go back to your original payment
         method and usually show up in 5 to 10 business days.
+        {managedPayments() ? " Because Link is the seller of record, you can also ask for a refund through Link support." : ""}
       </p>
       <h2>3. Song packs</h2>
       <p>

@@ -53,6 +53,8 @@ async function sendWebhook(order, overrides = {}) {
         metadata: { order_id: order.id },
         client_reference_id: order.id,
         payment_intent: `pi_test_${order.id.slice(0, 8)}`,
+        // A real session always has a subtotal; without a discount it equals the total.
+        amount_subtotal: overrides.amount_subtotal ?? overrides.amount_total ?? 2900,
         ...overrides,
       },
     },
@@ -320,6 +322,26 @@ let giftToken;
   await sleep(1500);
   const bo = await order(badT);
   check("promo", "Low amount with no matching discount starts nothing", ["draft", "checkout"].includes(bo.status) && bo.generations_used === 0);
+
+  // Managed Payments: tax added on top, and a buyer paying in their own currency (Adaptive Pricing)
+  const taxT = await mk("Taxontop", "10.0.0.25");
+  await sendWebhook(await order(taxT), { amount_subtotal: 2900, amount_total: 3140, total_details: { amount_discount: 0, amount_tax: 240 } });
+  const taxed = await waitFor(taxT, (v) => v.status === "delivered", 20000);
+  check("tax", "Order with sales tax added on top is delivered", Boolean(taxed) && (await order(taxT)).amount_cents === 3140);
+  const fxT = await mk("Eurobuyer", "10.0.0.26");
+  await sendWebhook(await order(fxT), {
+    currency: "eur", amount_subtotal: 2697, amount_total: 3263, total_details: { amount_discount: 0, amount_tax: 566 },
+    currency_conversion: { source_currency: "usd", amount_subtotal: 2900, amount_total: 3509, fx_rate: "0.93" },
+  });
+  const fx = await waitFor(fxT, (v) => v.status === "delivered", 20000);
+  check("tax", "Order paid in euros for the $29 price is delivered, logged in USD", Boolean(fx) && (await order(fxT)).amount_cents === 3509);
+  const fxBadT = await mk("Eurocheap", "10.0.0.27");
+  await sendWebhook(await order(fxBadT), {
+    currency: "eur", amount_subtotal: 93, amount_total: 93, total_details: { amount_discount: 0 },
+    currency_conversion: { source_currency: "usd", amount_subtotal: 100, amount_total: 100, fx_rate: "0.93" },
+  });
+  await sleep(1500);
+  check("tax", "A foreign-currency session for the wrong USD price starts nothing", ["draft", "checkout"].includes((await order(fxBadT)).status));
 
   const fakeFreeT = await mk("Promofake", "10.0.0.24");
   await sendWebhook(await order(fakeFreeT), { payment_status: "unpaid", amount_total: 0, amount_subtotal: 2900, total_details: { amount_discount: 2900 } });

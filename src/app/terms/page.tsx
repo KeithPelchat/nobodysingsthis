@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import LegalPage from "@/components/LegalPage";
-import { BRAND } from "@/lib/config";
+import { BRAND, managedPayments } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Terms" };
 const OWNER = process.env.NEXT_PUBLIC_LEGAL_NAME || BRAND.name;
@@ -42,11 +42,14 @@ export default function Terms() {
       </p>
       <h2>Payment</h2>
       <p>
-        The price is $29 USD per song, or $69 USD for a 3-song pack and $99 USD for a 5-song pack, charged by Stripe
-        when you check out. We never see or store your card details. The first song in a pack is made right away; you
+        The price is $29 USD per song, or $69 USD for a 3-song pack and $99 USD for a 5-song pack.{" "}
+        {managedPayments()
+          ? "Your purchase is sold and charged by Link (part of Stripe), the seller of record, which handles sales tax, VAT and payment disputes. Link sends your receipt."
+          : "Stripe charges you when you check out."}{" "}
+        We never see or store your card details. The first song in a pack is made right away; you
         make the others whenever you like from your pack link, and they don&apos;t expire. Each pack song works like a
         single song, including its free re-roll and 30-day download link.
-        Applicable sales tax may be added where required.
+        Prices may be shown in your local currency, and applicable sales tax or VAT may be added where required.
       </p>
       <h2>Availability and liability</h2>
       <p>
