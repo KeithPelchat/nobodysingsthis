@@ -4,6 +4,8 @@ import type { Lyrics } from "./db";
 const ENDPOINT = "https://api.elevenlabs.io/v1/music";
 export const MUSIC_MODEL = process.env.ELEVENLABS_MUSIC_MODEL || "music_v2_5";
 
+const VOCAL_WORDS = /vocal|sung|sing|rap\b|lyric|delivery/i;
+
 type Chunk = {
   text: string;
   duration_ms: number;
@@ -34,8 +36,9 @@ export function buildCompositionPlan(lyrics: Lyrics, styleKey: StyleKey, voice: 
   const instrumental = (text: string, ms: number, extra: string[]): Chunk => ({
     text,
     duration_ms: ms,
-    positive_styles: [...style.styles, "polished production", "instrumental", "no vocals", ...extra],
-    negative_styles: [...negative.filter((n) => n !== "a cappella"), "vocals", "lyrics", "singing", "rap", "spoken word"],
+    // Drop style phrases that describe the singer (e.g. hip-hop's "confident rap verses with a sung hook").
+    positive_styles: [...style.styles.filter((s) => !VOCAL_WORDS.test(s)), "polished production", "instrumental", "no vocals", ...extra],
+    negative_styles: [...new Set([...negative.filter((n) => n !== "a cappella"), "vocals", "lyrics", "singing", "rap", "spoken word"])],
     context_adherence: "high",
   });
   const sung = (label: string, lines: string[]) => [`[${label}]`, ...lines].join("\n");
