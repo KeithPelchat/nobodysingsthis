@@ -4,6 +4,8 @@ import type { Lyrics } from "./db";
 const ENDPOINT = "https://api.elevenlabs.io/v1/music";
 export const MUSIC_MODEL = process.env.ELEVENLABS_MUSIC_MODEL || "music_v2_5";
 
+const VOCAL_WORDS = /vocal|sung|sing|rap\b|lyric|delivery/i;
+
 type Chunk = {
   text: string;
   duration_ms: number;
@@ -28,16 +30,27 @@ export function buildCompositionPlan(lyrics: Lyrics, styleKey: StyleKey, voice: 
     negative_styles: neg,
     context_adherence: "high",
   });
+  // Instrumental sections must not ask for vocals. A take (2026-12-02) sang made-up words over the
+  // break because its styles still said "lead vocal". ElevenLabs' docs mark instrumental chunks with
+  // "instrumental" in positive_styles and "vocals"/"lyrics" in negative_styles.
+  const instrumental = (text: string, ms: number, extra: string[]): Chunk => ({
+    text,
+    duration_ms: ms,
+    // Drop style phrases that describe the singer (e.g. hip-hop's "confident rap verses with a sung hook").
+    positive_styles: [...style.styles.filter((s) => !VOCAL_WORDS.test(s)), "polished production", "instrumental", "no vocals", ...extra],
+    negative_styles: [...new Set([...negative.filter((n) => n !== "a cappella"), "vocals", "lyrics", "singing", "rap", "spoken word"])],
+    context_adherence: "high",
+  });
   const sung = (label: string, lines: string[]) => [`[${label}]`, ...lines].join("\n");
   return {
     chunks: [
-      chunk("[Intro]\n{short instrumental intro}", SECTION_MS.intro, ["instrumental intro"]),
+      instrumental("[Intro]\n{short instrumental intro}", SECTION_MS.intro, ["instrumental intro"]),
       chunk(sung("Verse 1", lyrics.verse1), SECTION_MS.verse),
       chunk(sung("Pre-Chorus", lyrics.preChorus), SECTION_MS.preChorus, ["building tension"]),
       chunk(sung("Chorus", lyrics.chorus), SECTION_MS.chorus, ["big catchy chorus"]),
       chunk(sung("Verse 2", lyrics.verse2), SECTION_MS.verse),
       chunk(sung("Pre-Chorus", lyrics.preChorus), SECTION_MS.preChorus, ["building tension"]),
-      chunk(`[${style.breakLabel}]\n{short instrumental, no vocals}`, SECTION_MS.break, ["instrumental"]),
+      instrumental(`[${style.breakLabel}]\n{instrumental break}`, SECTION_MS.break, ["instrumental break"]),
       chunk(sung("Final Chorus", lyrics.chorus), SECTION_MS.finalChorus, ["final chorus with a key change", "biggest moment of the song"]),
       chunk(
         ["[Spoken Outro]", "{spoken, deadpan, music fading out}", ...lyrics.outro].join("\n"),
