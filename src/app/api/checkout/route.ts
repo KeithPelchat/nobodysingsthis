@@ -78,11 +78,17 @@ export async function POST(req: Request) {
         payment_intent_data: { metadata: { order_id: order.id, pack: String(pack) } },
         success_url: `${BRAND.siteUrl}/song/${order.token}?paid=1`,
         cancel_url: `${BRAND.siteUrl}/create?draft=${order.token}`,
-        custom_text: {
-          submit: {
-            message: `By paying you agree to our Terms (${BRAND.siteUrl}/terms) and Refund policy (${BRAND.siteUrl}/refunds). Songs are written and sung by AI.`,
-          },
-        },
+        // Stripe refuses custom_text with Managed Payments ("You cannot use custom_text with Managed
+        // Payments"). Our create page already shows the Terms and Refund policy next to the pay button.
+        ...(managed
+          ? {}
+          : {
+              custom_text: {
+                submit: {
+                  message: `By paying you agree to our Terms (${BRAND.siteUrl}/terms) and Refund policy (${BRAND.siteUrl}/refunds). Songs are written and sung by AI.`,
+                },
+              },
+            }),
       });
       if (!session.url) throw new Error("Stripe returned no checkout URL");
       sessionId = session.id;
