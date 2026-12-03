@@ -112,17 +112,20 @@ export async function runVideoJob(videoId: string): Promise<void> {
     // The song page (and so the video) stays up at least 30 days after the video is delivered.
     await db()`UPDATE orders SET expires_at = GREATEST(expires_at, now() + interval '30 days') WHERE id = ${order.id}`;
     await logEvent(order.id, "video_delivered", { video: video.id, seconds: timing.totalSeconds });
-    try {
-      await sendVideoReady({
-        to: order.buyer_email,
-        recipientName: order.recipient_name,
-        link: `${BRAND.siteUrl}/video/${video.token}`,
-        videoId: video.id,
-        gift: Boolean(order.gift_token),
-      });
-      await db()`UPDATE videos SET buyer_emailed_at = now() WHERE id = ${video.id}`;
-    } catch (e) {
-      await alertOwner("Video ready email failed", { video: video.id, error: String(e) });
+    // Email once: a re-render (Keith fixing a video) doesn't email the buyer again.
+    if (!video.buyer_emailed_at) {
+      try {
+        await sendVideoReady({
+          to: order.buyer_email,
+          recipientName: order.recipient_name,
+          link: `${BRAND.siteUrl}/video/${video.token}`,
+          videoId: video.id,
+          gift: Boolean(order.gift_token),
+        });
+        await db()`UPDATE videos SET buyer_emailed_at = now() WHERE id = ${video.id}`;
+      } catch (e) {
+        await alertOwner("Video ready email failed", { video: video.id, error: String(e) });
+      }
     }
   } catch (e) {
     const msg = String((e as Error)?.message ?? e).slice(0, 1000);
