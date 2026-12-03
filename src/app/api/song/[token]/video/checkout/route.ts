@@ -54,8 +54,8 @@ export async function POST(req: Request, ctx: RouteContext<"/api/song/[token]/vi
       const session = await stripeClient().checkout.sessions.create({
         mode: "payment",
         ...(managed ? { managed_payments: { enabled: true } } : {}),
-        // Exact price only: no promotion codes on the video.
-        allow_promotion_codes: false,
+        // Stripe promotion codes work here too (the webhook checks the discount covers the gap).
+        allow_promotion_codes: true,
         line_items: [
           {
             quantity: 1,

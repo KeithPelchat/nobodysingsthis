@@ -99,10 +99,11 @@ let v;
 }
 {
   await sendEvent("checkout.session.completed", videoSession(v, { amount_total: 1900, amount_subtotal: 1900 }));
-  await sendEvent("checkout.session.completed", videoSession(v, { amount_total: 0, total_details: { amount_discount: 2900 } }));
+  await sendEvent("checkout.session.completed", videoSession(v, { amount_total: 100, total_details: { amount_discount: 0 } }));
+  await sendEvent("checkout.session.completed", videoSession(v, { payment_status: "unpaid", amount_total: 0, total_details: { amount_discount: 2900 } }));
   await sendEvent("checkout.session.completed", videoSession(v, { currency: "eur" }));
   const still = await video(A.id);
-  check("V4", "Wrong amount, a discount or another currency does not unlock the upload page", still.status === "checkout" && (await events(A.id, "video_amount_mismatch")) === 3);
+  check("V4", "Wrong price, a low amount with no matching discount, an unpaid session or another currency does not unlock the upload page", still.status === "checkout" && (await events(A.id, "video_amount_mismatch")) === 3);
   const a = await sendEvent("checkout.session.completed", videoSession(v));
   const b = await sendEvent("checkout.session.completed", videoSession(v));
   v = await video(A.id);
@@ -187,8 +188,10 @@ const B = await deliveredOrder("Flagtest");
 {
   await post(`/api/song/${B.token}/video/checkout`);
   let vb = await video(B.id);
-  await sendEvent("checkout.session.completed", videoSession(vb));
+  // Paid with a 100%-off promotion code: Stripe sends no_payment_required, $0 and no PaymentIntent.
+  await sendEvent("checkout.session.completed", videoSession(vb, { payment_status: "no_payment_required", amount_total: 0, total_details: { amount_discount: 2900 }, payment_intent: null }));
   vb = await video(B.id);
+  check("V30", "A 100%-off promotion code unlocks the upload page", vb.status === "paid" && vb.amount_cents === 0);
   for (let i = 0; i < 8; i++) await upload(vb.token, await jpeg(1400, 1400, i + 20));
   const r = await post(`/api/video/${vb.token}/analyze`, { rightsOk: true, adOptIn: false });
   vb = await video(B.id);
@@ -207,8 +210,9 @@ const C = await deliveredOrder("Rendertest");
 {
   await post(`/api/song/${C.token}/video/checkout`);
   let vc = await video(C.id);
-  await sendEvent("checkout.session.completed", videoSession(vc));
+  await sendEvent("checkout.session.completed", videoSession(vc, { amount_total: 1900, total_details: { amount_discount: 1000 } }));
   vc = await video(C.id);
+  check("V31", "A $10-off promotion code unlocks the upload page and records $19", vc.status === "paid" && vc.amount_cents === 1900);
   for (let i = 0; i < 8; i++) await upload(vc.token, await jpeg(1200, 1600, i + 40));
   const an = await post(`/api/video/${vc.token}/analyze`, { rightsOk: true, adOptIn: false });
   await post(`/api/video/${vc.token}/approve`, { order: an.data.order, take: 0, captions: true });

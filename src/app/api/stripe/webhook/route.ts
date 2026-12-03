@@ -29,15 +29,11 @@ export async function POST(req: Request) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded": {
         const session = event.data.object as Stripe.Checkout.Session;
-        if (session.metadata?.kind === "video") {
-          // The photo video add-on: only a fully paid session at exactly the video price counts.
-          if (session.payment_status === "paid") await handleVideoPaid(session);
-          break;
-        }
         // "paid", or a 100%-off promo code ($0, no PaymentIntent). Async methods confirm later.
         const free = session.payment_status === "no_payment_required" && session.amount_total === 0;
         if (session.payment_status !== "paid" && !free) break;
-        await handlePaid(session);
+        if (session.metadata?.kind === "video") await handleVideoPaid(session);
+        else await handlePaid(session);
         break;
       }
       case "charge.refunded": {
@@ -88,7 +84,7 @@ async function handlePaid(session: Stripe.Checkout.Session) {
   const discount = session.total_details?.amount_discount ?? 0;
   const packMeta = Number(session.metadata?.pack || "1");
   const pack: PackSize | null = isPackSize(packMeta) ? packMeta : null;
-  if (!pack || !amountOk(session, pack)) {
+  if (!pack || !amountOk(session, PACKS[pack].cents)) {
     await logEvent(order.id, "amount_mismatch", {
       amount: session.amount_total,
       subtotal: session.amount_subtotal,
@@ -177,11 +173,6 @@ async function handlePaid(session: Stripe.Checkout.Session) {
 }
 
 /**
- * A single song: the full $29 USD, or $29 less a Stripe promotion code (down to $0). The
- * discount must account exactly for the difference, so no other amount starts a song.
- * A pack: exactly its price (promotion codes are off for packs).
- */
-/**
  * Amounts in the price's own currency (USD). With Managed Payments, Adaptive Pricing can charge the
  * buyer in their local currency; Stripe then reports the USD amounts under currency_conversion.
  */
@@ -193,24 +184,25 @@ function usdAmounts(session: Stripe.Checkout.Session) {
 }
 
 /**
- * The session must be for this pack's price. The subtotal (before discounts and tax) is checked,
- * because tax may be added on top and the buyer may pay in another currency. Packs take no discounts;
- * a single song may use a promotion code (only ones created in our Stripe dashboard exist).
+ * The session must be for this product's price in USD: a song, a pack or the photo video. The
+ * subtotal (before discounts and tax) is checked, because tax may be added on top and the buyer may
+ * pay in another currency. Any product may use a Stripe promotion code (only ones created in our
+ * Stripe dashboard exist), down to $0, but the discount must account for the whole difference,
+ * so no other amount unlocks anything.
  */
-function amountOk(session: Stripe.Checkout.Session, pack: PackSize): boolean {
+function amountOk(session: Stripe.Checkout.Session, priceCents: number): boolean {
   const usd = usdAmounts(session);
-  if (usd.currency !== CURRENCY || usd.subtotal !== PACKS[pack].cents) return false;
+  if (usd.currency !== CURRENCY || usd.subtotal !== priceCents) return false;
   // These three are all in the buyer's currency. Tax only ever adds to the total.
   const discount = session.total_details?.amount_discount ?? 0;
   const subtotal = session.amount_subtotal ?? 0;
   const total = session.amount_total;
-  if (pack !== 1 && discount !== 0) return false;
   return total !== null && discount >= 0 && discount <= subtotal && total >= subtotal - discount;
 }
 
 /**
- * The $29 photo video. Exactly the video price in USD, no discount (promotion codes are off),
- * or nothing unlocks. Idempotent: only a video still at checkout moves to paid.
+ * The $29 photo video: the video price in USD, less any promotion code, or nothing unlocks.
+ * Idempotent: only a video still at checkout moves to paid.
  */
 async function handleVideoPaid(session: Stripe.Checkout.Session) {
   const videoId = session.metadata?.video_id || session.client_reference_id;
@@ -222,9 +214,7 @@ async function handleVideoPaid(session: Stripe.Checkout.Session) {
   }
   const usd = usdAmounts(session);
   const discount = session.total_details?.amount_discount ?? 0;
-  const total = session.amount_total ?? 0;
-  const subtotal = session.amount_subtotal ?? 0;
-  if (usd.currency !== CURRENCY || usd.subtotal !== VIDEO_PRICE_CENTS || discount !== 0 || total < subtotal) {
+  if (!amountOk(session, VIDEO_PRICE_CENTS)) {
     await logEvent(video.order_id, "video_amount_mismatch", {
       video: video.id,
       amount: session.amount_total,

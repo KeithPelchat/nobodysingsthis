@@ -47,9 +47,9 @@ export async function POST(req: Request) {
         // Managed Payments: Stripe/Link is the seller of record and handles tax, fraud and disputes.
         // It needs an eligible tax code on the product. Checkout collects the billing address for tax.
         ...(managed ? { managed_payments: { enabled: true } } : {}),
-        // Testers get Stripe promotion codes (created in the Stripe dashboard). Single songs only,
-        // so a 100%-off tester code can never unlock a whole pack.
-        allow_promotion_codes: pack === 1,
+        // Stripe promotion codes (created in the Stripe dashboard) work on songs and packs. Limit
+        // a 100%-off code's redemptions or products in Stripe: on a pack it gives away every song.
+        allow_promotion_codes: true,
         line_items: [
           {
             quantity: 1,
