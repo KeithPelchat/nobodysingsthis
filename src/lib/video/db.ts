@@ -86,7 +86,20 @@ export async function getVideoById(id: string): Promise<Video | null> {
   return rows[0] ?? null;
 }
 
+let tableReady = false;
+/**
+ * True once the videos table exists. Lets this code ship before the migration runs: until
+ * then, song and gift pages, refunds, cleanup and the order log skip videos.
+ */
+export async function videosReady(): Promise<boolean> {
+  if (tableReady) return true;
+  const rows = await db()<{ ok: boolean }[]>`SELECT to_regclass('public.videos') IS NOT NULL AS ok`;
+  tableReady = Boolean(rows[0]?.ok);
+  return tableReady;
+}
+
 export async function getVideoForOrder(orderId: string): Promise<Video | null> {
+  if (!(await videosReady())) return null;
   const rows = await db()<Video[]>`SELECT * FROM videos WHERE order_id = ${orderId}`;
   return rows[0] ?? null;
 }

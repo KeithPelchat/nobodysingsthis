@@ -8,7 +8,7 @@ import { alertOwner, sendPackReceipt, sendVideoUploadLink } from "@/lib/email";
 import { packUrl } from "@/lib/songView";
 import { BRAND, CURRENCY, isPackSize, PACKS, type PackSize } from "@/lib/config";
 import { VIDEO_PRICE_CENTS } from "@/lib/video/config";
-import type { Video } from "@/lib/video/db";
+import { videosReady, type Video } from "@/lib/video/db";
 
 // Generation runs after we answer Stripe, so allow time for ElevenLabs plus retries.
 export const maxDuration = 300;
@@ -54,9 +54,11 @@ export async function POST(req: Request) {
             WHERE stripe_payment_intent = ${pi} AND voided_at IS NULL RETURNING *`;
           if (packs[0]) await logEvent(packs[0].first_order_id, "pack_voided", { pack: packs[0].id, charge: charge.id });
           // A refunded photo video stops wherever it is (no render starts after this).
-          const vids = await db()<Video[]>`
-            UPDATE videos SET status = 'refunded', updated_at = now()
-            WHERE stripe_payment_intent = ${pi} AND status <> 'refunded' RETURNING *`;
+          const vids = (await videosReady())
+            ? await db()<Video[]>`
+                UPDATE videos SET status = 'refunded', updated_at = now()
+                WHERE stripe_payment_intent = ${pi} AND status <> 'refunded' RETURNING *`
+            : [];
           if (vids[0]) await logEvent(vids[0].order_id, "video_refunded", { video: vids[0].id, charge: charge.id });
         }
         break;

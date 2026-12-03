@@ -1,3 +1,4 @@
+import { videosReady } from "@/lib/video/db";
 import { db, type Order } from "@/lib/db";
 
 import { BRAND } from "@/lib/config";
@@ -22,11 +23,13 @@ export async function GET(req: Request) {
   if (!adminAuthorized(req)) return adminChallenge("orders");
   const url = new URL(req.url);
   const showDrafts = url.searchParams.get("drafts") === "1";
-  const orders = await db()<Row[]>`
+  const sql = db();
+  const hasVideos = await videosReady();
+  const orders = await sql<Row[]>`
     SELECT o.*, p.songs_total AS pack_total, p.songs_used AS pack_used, p.voided_at AS pack_voided,
-      v.status AS video_status, v.amount_cents AS video_amount
+      ${hasVideos ? sql`v.status AS video_status, v.amount_cents AS video_amount` : sql`NULL::text AS video_status, NULL::int AS video_amount`}
     FROM orders o LEFT JOIN song_packs p ON p.id = o.pack_id
-    LEFT JOIN videos v ON v.order_id = o.id AND v.status <> 'checkout'
+    ${hasVideos ? sql`LEFT JOIN videos v ON v.order_id = o.id AND v.status <> 'checkout'` : sql``}
     WHERE ${showDrafts ? db()`true` : db()`o.status NOT IN ('draft', 'checkout')`}
     ORDER BY o.created_at DESC LIMIT 500`;
 
