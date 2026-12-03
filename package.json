@@ -9,16 +9,19 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node scripts/migrate.mjs",
-    "test:e2e": "node scripts/e2e.mjs"
+    "test:e2e": "node scripts/e2e.mjs",
+    "test:e2e-video": "node scripts/e2e-video.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
     "@vercel/blob": "^2.9.0",
+    "@vercel/sandbox": "^5.1.0",
     "next": "16.4.6",
     "postgres": "^4.2.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "resend": "^6.41.0",
+    "sharp": "^0.35.6",
     "stripe": "^23.2.0",
     "zod": "^4.6.7"
   },

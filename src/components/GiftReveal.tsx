@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import type { GiftView } from "@/lib/songView";
 import LyricsSheet from "./LyricsSheet";
@@ -8,6 +8,8 @@ import LyricsSheet from "./LyricsSheet";
 // Recipient-side: a wrapped present, then the note, the song, the lyrics and a download.
 export default function GiftReveal({ giftToken, view }: { giftToken: string; view: GiftView }) {
   const [open, setOpen] = useState(false);
+  const [watching, setWatching] = useState(false);
+  const audioRef = useRef<HTMLAudioElement>(null);
 
   if (view.status !== "ready") {
     return (
@@ -65,8 +67,40 @@ export default function GiftReveal({ giftToken, view }: { giftToken: string; vie
           {view.from && <p className={`font-semibold ${view.note ? "mt-2" : ""}`}>From {view.from} 💛</p>}
         </div>
       )}
+      {view.video && (
+        <div className="mt-5 rounded-2xl border border-line bg-ink p-3">
+          {watching ? (
+            <>
+              <video
+                controls
+                autoPlay
+                playsInline
+                preload="auto"
+                poster={view.video.poster ?? undefined}
+                src={view.video.url}
+                onPlay={() => audioRef.current?.pause()}
+                className="mx-auto max-h-[70vh] w-auto rounded-xl"
+              />
+              <a href={view.video.download} className="btn-secondary mt-3 w-full" download>
+                ⬇️ Save the video
+              </a>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                audioRef.current?.pause();
+                setWatching(true);
+              }}
+              className="btn-primary w-full"
+            >
+              🎬 Watch the video
+            </button>
+          )}
+        </div>
+      )}
       <div className="mt-5 rounded-2xl border border-line bg-cream/50 p-3">
-        <audio controls autoPlay preload="auto" src={`/api/gift/${giftToken}/audio`} className="w-full" />
+        <audio ref={audioRef} controls autoPlay={!watching} preload="auto" src={`/api/gift/${giftToken}/audio`} className="w-full" />
         <a href={`/api/gift/${giftToken}/audio?download=1`} className="btn-secondary mt-3 w-full" download>
           ⬇️ Save the MP3
         </a>

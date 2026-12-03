@@ -3,6 +3,11 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // The photo video job copies these into a Vercel Sandbox, so ship them with the routes that run it.
+  outputFileTracingIncludes: {
+    "/api/video/**": ["./video/engine/*.py", "./video/fonts/*.otf"],
+    "/api/internal/video-run": ["./video/engine/*.py", "./video/fonts/*.otf"],
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {
