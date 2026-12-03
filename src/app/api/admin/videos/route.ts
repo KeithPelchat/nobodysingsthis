@@ -9,7 +9,7 @@ import { kickVideoJob, mask } from "@/lib/video/job";
 // Photo video orders, for Keith. Basic auth like the order log (any username, ADMIN_PASSWORD).
 // GET  /api/admin/videos                      -> HTML table, held videos first
 // GET  /api/admin/videos?photo=<video>:<id>   -> a photo preview (never one flagged minor_sexual)
-// POST /api/admin/videos  action=release|retry&id=<video>
+// POST /api/admin/videos  action=release|retry|rerender&id=<video>
 
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -70,6 +70,8 @@ function row(r: Row): string {
   const actions: string[] = [];
   if (r.status === "held" && !csam) actions.push(form(r.id, "release", "Release"));
   if (r.status === "failed" && r.render_attempts < VIDEO_MAX_ATTEMPTS) actions.push(form(r.id, "retry", "Retry render"));
+  if (r.status === "delivered" && r.render_attempts < VIDEO_MAX_ATTEMPTS && !r.files_deleted_at)
+    actions.push(form(r.id, "rerender", "Re-render"));
   return `<tr class="${esc(r.status)}">
 <td>${esc(r.created_at.toISOString().slice(0, 16).replace("T", " "))}</td>
 <td><b>${esc(r.status)}</b>${r.ad_optin ? "<br>ad opt-in ✓" : ""}</td>
@@ -139,6 +141,11 @@ export async function POST(req: Request) {
       await db()`UPDATE videos SET status = 'storyboard', analysis = ${db().json(analysis as never)}, held_reason = NULL, updated_at = now() WHERE id = ${id} AND status = 'held'`;
       await logEvent(order?.id ?? null, "video_released", { video: id, by: "admin", to: "storyboard" });
     }
+  } else if (action === "rerender" && v.status === "delivered" && v.render_attempts < VIDEO_MAX_ATTEMPTS && !v.files_deleted_at) {
+    // Make a delivered video again (after a render fix). Its checks were already passed or released.
+    await db()`UPDATE videos SET status = 'queued', release_checks = true, updated_at = now() WHERE id = ${id} AND status = 'delivered'`;
+    await logEvent(order?.id ?? null, "video_rerender", { video: id, by: "admin" });
+    await kickVideoJob(id);
   } else if (action === "retry" && v.status === "failed" && v.render_attempts < VIDEO_MAX_ATTEMPTS) {
     await db()`UPDATE videos SET status = 'queued', updated_at = now() WHERE id = ${id} AND status = 'failed'`;
     await logEvent(order?.id ?? null, "video_retry", { video: id, by: "admin" });

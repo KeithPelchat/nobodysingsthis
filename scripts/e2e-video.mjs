@@ -223,6 +223,17 @@ const C = await deliveredOrder("Rendertest");
   }
   const alert = outbox().some((m) => /Video render failed, retrying once/.test(m.subject));
   check("V26", "A failed render alerts Keith and retries once by itself", vc.status === "delivered" && vc.render_attempts === 2 && alert);
+
+  // Keith re-renders a delivered video (after a render fix). The buyer is not emailed again.
+  const readyBefore = outbox().filter((m) => /Your video for Rendertest is ready/.test(m.subject)).length;
+  const rr = await fetch(`${BASE}/api/admin/videos`, { method: "POST", headers: { ...ADMIN, "Content-Type": "application/x-www-form-urlencoded" }, body: `id=${vc.id}&action=rerender`, redirect: "manual" });
+  for (let i = 0; i < 40; i++) {
+    await sleep(500);
+    vc = await video(C.id);
+    if (vc.status === "delivered" && vc.render_attempts === 3) break;
+  }
+  const readyAfter = outbox().filter((m) => /Your video for Rendertest is ready/.test(m.subject)).length;
+  check("V32", "Keith can re-render a delivered video; the buyer isn't emailed twice", rr.status === 303 && vc.status === "delivered" && vc.render_attempts === 3 && readyBefore === 1 && readyAfter === 1, `${rr.status} ${vc.status} ${vc.render_attempts} ${readyBefore} ${readyAfter}`);
 }
 
 // ---------- Cleanup deletes photos and video with the song ----------

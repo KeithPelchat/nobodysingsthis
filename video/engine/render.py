@@ -256,9 +256,11 @@ def render(job, lines, audio, duration, photos_dir, fonts, out_path, fmt, ffmpeg
             if alpha < 1.0:
                 m = m.point(lambda v, a=alpha: int(v * a))
             fr.paste(title_crop, title_box[:2], m)
-        for c0, c1, img, pos in caps:
-            if c0 <= t < c1:
-                fr.paste(img, pos, img)
+        # Never two captions at once: if lines overlap, the one that started last wins.
+        on = [c for c in caps if c[0] <= t < c[1]]
+        if on:
+            _, _, img, pos = max(on, key=lambda c: c[0])
+            fr.paste(img, pos, img)
         if poster_path and n == poster_at:
             fr.save(poster_path, quality=85)
         p.stdin.write(fr.tobytes())
