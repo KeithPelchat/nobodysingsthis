@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import LegalPage from "@/components/LegalPage";
-import { BRAND, managedPayments } from "@/lib/config";
+import { BRAND, managedPayments, TAX_BEHAVIOR } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Terms" };
 const OWNER = process.env.NEXT_PUBLIC_LEGAL_NAME || BRAND.name;
@@ -49,7 +49,9 @@ export default function Terms() {
         We never see or store your card details. The first song in a pack is made right away; you
         make the others whenever you like from your pack link, and they don&apos;t expire. Each pack song works like a
         single song, including its free re-roll and 30-day download link.
-        Prices may be shown in your local currency, and applicable sales tax or VAT may be added where required.
+        {TAX_BEHAVIOR === "inclusive"
+          ? "Prices include any applicable sales tax or VAT, and may be shown in your local currency."
+          : "Prices may be shown in your local currency, and applicable sales tax or VAT may be added where required."}
       </p>
       <h2>Availability and liability</h2>
       <p>
