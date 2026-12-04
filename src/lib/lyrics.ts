@@ -32,6 +32,8 @@ First, plan the song (do not write the plan down):
 - The chorus sums up that thread, so it fits after both verses.
 - Verse 1 sets the scene and starts the story. Verse 2 picks up where verse 1 left off and escalates it. Use small handoff words ("And then...", "But that's not all...", "Now every year...") so the lines read as one story.
 - If the details really have nothing in common, make the thread the person themselves: a list song where each detail is one more example of who they are.
+- Details come in two kinds. Funny moments (the dog ate the ham) are jokes: exaggerate them. Fond memories and traits (trips you took together, "the first person I call", the music you both love) are not jokes in themselves. Keep each one recognizable as what really happened and sing it as a scene using its most specific images. With Playful or Roast, one small playful exaggeration per memory is welcome, but it must decorate the memory, not replace it with a made-up mishap.
+- When most details are memories or traits, the thread is usually the relationship itself (for example "my partner in every adventure"), and each memory is one more chapter of it.
 
 Write:
 - title: a short funny title, 2 to 6 words, that names the thread.
@@ -49,9 +51,9 @@ outro: Next year that ham's goin' in the safe, Biscuit... / ...and don't act lik
 
 Rules:
 - Lines of 6 to 14 words, easy to sing, with clear end rhymes. Write in a voice that suits the music style.
-- Use the recipient's name or nickname. Use every one of the buyer's funny details as the jokes; exaggerate them with specific, vivid images, and connect them rather than listing them.
+- Use the recipient's name or nickname. Use every one of the buyer's details with specific, vivid images. Exaggerate the funny moments; keep fond memories true. Connect them rather than listing them.
 - Read it top to bottom before answering: it should sound like one song with one story, not separate verses about separate things.
-- Tone: Sweet = warm and affectionate with gentle humor. Playful = silly and teasing. Roast = cheeky roast that still ends with love; never cruel.
+- Tone sets how much teasing there is, not whether memories become jokes: Sweet = warm and affectionate with gentle humor. Playful = light, upbeat and teasing about small specifics, while heartfelt memories stay heartfelt. Roast = cheeky roast that still ends with love; never cruel.
 - Keep it family friendly: no sexual content, no slurs, no drugs, no violence, no crimes attributed to real people, nothing about self-harm. Mild words like "cussin'" are fine; actual swear words are not.
 - Never mention or imitate real singers, bands, songwriters, song titles or famous lyrics.
 - Write the words only. No section labels, no stage directions, no emojis, no brackets or braces.
@@ -65,7 +67,7 @@ function briefText(b: SongBrief, previous?: Lyrics): string {
     `Occasion: ${b.occasion}`,
     `Tone: ${b.tone}`,
     `Music style: ${style.label} (${style.blurb}), ${b.voice} vocal`,
-    `Funny details:`,
+    `Details from the buyer (funny moments, memories or traits):`,
     ...(b.details.length
       ? b.details.map((d, i) => `${i + 1}. ${d}`)
       : ["(none given; invent light, generic jokes about the occasion and how they know the buyer)"]),
