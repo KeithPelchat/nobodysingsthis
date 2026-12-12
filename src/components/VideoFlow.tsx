@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { uploadPresigned } from "@vercel/blob/client";
 import type { VideoView } from "@/lib/video/view";
 import { planSlots, slotLabel, songBeats } from "@/lib/video/slots";
 
@@ -10,7 +11,71 @@ const MIN_SHORT_SIDE = 1000;
 const LONG_SIDE = 2560;
 const UPLOAD_MAX_BYTES = 4_000_000;
 
-type Item = { key: string; name: string; state: "waiting" | "uploading" | "error"; error?: string; file: File };
+type Item = {
+  key: string;
+  name: string;
+  kind: "photo" | "clip";
+  state: "waiting" | "uploading" | "preparing" | "error";
+  /** Clip upload progress, 0 to 100. */
+  pct?: number;
+  error?: string;
+  file: File;
+};
+
+// Must match CLIP_TYPES in src/lib/video/config.ts.
+const CLIP_TYPES: Record<string, string> = {
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  m4v: "video/x-m4v",
+  webm: "video/webm",
+  "3gp": "video/3gpp",
+};
+const isVideoFile = (f: File) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name);
+
+/** The storage file type for a clip, from its name (or its type when the name has none we know). */
+function clipExt(f: File): string {
+  const m = /\.([a-z0-9]+)$/i.exec(f.name);
+  const ext = m?.[1].toLowerCase();
+  if (ext && CLIP_TYPES[ext]) return ext;
+  const byType = Object.entries(CLIP_TYPES).find(([, t]) => t === f.type);
+  return byType ? byType[0] : "mp4";
+}
+
+function randomHex(bytes: number): string {
+  const a = new Uint8Array(bytes);
+  crypto.getRandomValues(a);
+  return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Send one clip: the original goes straight to storage (it can be up to 200 MB), then the
+ * server keeps its first 10 seconds without sound. Returns the updated page view.
+ */
+async function sendClip(token: string, clips: NonNullable<VideoView["clips"]>, file: File, onPct: (n: number) => void, onPreparing: () => void) {
+  const ext = clipExt(file);
+  const pathname = `${clips.prefix}${randomHex(8)}.${ext}`;
+  if (clips.upload === "blob") {
+    await uploadPresigned(pathname, file, {
+      access: "private",
+      handleUploadUrl: `/api/video/${token}/clips/upload`,
+      contentType: CLIP_TYPES[ext],
+      multipart: file.size > 25 * 1024 * 1024,
+      onUploadProgress: (p) => onPct(Math.round(p.percentage)),
+    });
+  } else {
+    const r = await fetch(`/api/video/${token}/clips/local?pathname=${encodeURIComponent(pathname)}`, { method: "PUT", body: file });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Upload failed. Tap retry.");
+  }
+  onPreparing();
+  const r = await fetch(`/api/video/${token}/clips`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pathname }),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || "We couldn't use that video. Tap retry.");
+  return data as VideoView;
+}
 
 export default function VideoFlow({ token, initial }: { token: string; initial: VideoView }) {
   const [view, setView] = useState<VideoView>(initial);
@@ -147,17 +212,43 @@ function Upload({ token, view, setView }: { token: string; view: VideoView; setV
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const running = useRef(false);
+  const clips = view.clips;
   const count = view.photos.length;
+  const clipsHave = view.photos.filter((p) => p.clip).length;
   const room = view.max - count - items.filter((i) => i.state !== "error").length;
 
   function add(files: FileList | null) {
     if (!files) return;
-    const list = Array.from(files).slice(0, Math.max(0, room));
-    if (files.length > list.length) setMsg(`We can use up to ${view.max} photos, so we added the first ${list.length}.`);
-    setItems((cur) => [
-      ...cur,
-      ...list.map((file, i) => ({ key: `${Date.now()}-${i}-${file.name}`, name: file.name, state: "waiting" as const, file })),
-    ]);
+    let clipRoom = clips ? clips.max - clipsHave - items.filter((i) => i.kind === "clip" && i.state !== "error").length : 0;
+    const notes = new Set<string>();
+    const list: Item[] = [];
+    for (const [i, file] of Array.from(files).entries()) {
+      if (list.length >= Math.max(0, room)) {
+        notes.add(`We can use up to ${view.max} photos and videos, so we added the first ${list.length}.`);
+        break;
+      }
+      const key = `${Date.now()}-${i}-${file.name}`;
+      if (!isVideoFile(file)) {
+        list.push({ key, name: file.name, kind: "photo", state: "waiting", file });
+        continue;
+      }
+      if (!clips) {
+        notes.add("Videos aren't available yet, so we skipped them. Please choose photos.");
+        continue;
+      }
+      if (clipRoom <= 0) {
+        notes.add(`We can use up to ${clips.max} videos, so we skipped the rest.`);
+        continue;
+      }
+      if (file.size > clips.maxBytes) {
+        list.push({ key, name: file.name, kind: "clip", state: "error", error: "Too big (over 200 MB). Try a shorter video.", file });
+        continue;
+      }
+      clipRoom--;
+      list.push({ key, name: file.name, kind: "clip", state: "waiting", file });
+    }
+    setMsg([...notes].join(" "));
+    setItems((cur) => [...cur, ...list]);
   }
 
   // Upload one at a time, so phones on slow connections don't stall.
@@ -166,23 +257,56 @@ function Upload({ token, view, setView }: { token: string; view: VideoView; setV
     const next = items.find((i) => i.state === "waiting");
     if (!next) return;
     running.current = true;
-    setItems((cur) => cur.map((i) => (i.key === next.key ? { ...i, state: "uploading" } : i)));
+    const fail = (e: unknown) =>
+      setItems((cur) => cur.map((i) => (i.key === next.key ? { ...i, state: "error", error: (e as Error).message || "Upload failed. Tap retry." } : i)));
+    const done = (data: VideoView) => {
+      setView(data);
+      setItems((cur) => cur.filter((i) => i.key !== next.key));
+    };
+    let released = false;
+    const release = () => {
+      if (released) return; // only once: by then the next file may own the lock
+      released = true;
+      running.current = false;
+      setItems((cur) => [...cur]); // wake the effect for the next file
+    };
     (async () => {
+      setItems((cur) => cur.map((i) => (i.key === next.key ? { ...i, state: "uploading" } : i)));
+      if (next.kind === "clip" && clips) {
+        // The server takes up to a minute to prepare a clip, so the next file starts uploading meanwhile.
+        try {
+          done(
+            await sendClip(
+              token,
+              clips,
+              next.file,
+              (pct) => setItems((cur) => cur.map((i) => (i.key === next.key ? { ...i, pct } : i))),
+              () => {
+                setItems((cur) => cur.map((i) => (i.key === next.key ? { ...i, state: "preparing" } : i)));
+                release();
+              },
+            ),
+          );
+        } catch (e) {
+          fail(e);
+        } finally {
+          release();
+        }
+        return;
+      }
       try {
         const blob = await prepare(next.file);
         const r = await fetch(`/api/video/${token}/photos`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob });
         const data = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(data.error || "Upload failed. Tap retry.");
-        setView(data);
-        setItems((cur) => cur.filter((i) => i.key !== next.key));
+        done(data);
       } catch (e) {
-        setItems((cur) => cur.map((i) => (i.key === next.key ? { ...i, state: "error", error: (e as Error).message } : i)));
+        fail(e);
       } finally {
-        running.current = false;
-        setItems((cur) => [...cur]); // wake the effect for the next file
+        release();
       }
     })();
-  }, [items, token, setView]);
+  }, [items, token, setView, clips]);
 
   async function remove(id: string) {
     const r = await fetch(`/api/video/${token}/photos/${id}`, { method: "DELETE" });
@@ -213,13 +337,23 @@ function Upload({ token, view, setView }: { token: string; view: VideoView; setV
   const uploading = items.some((i) => i.state !== "error");
   return (
     <Card>
-      <p className="text-sm font-semibold text-pink-dark">Step 1 of 2: your photos</p>
-      <h1 className="font-display mt-1 text-3xl font-bold">Add photos of {view.recipientName}</h1>
+      <p className="text-sm font-semibold text-pink-dark">Step 1 of 2: your {clips ? "photos and videos" : "photos"}</p>
+      <h1 className="font-display mt-1 text-3xl font-bold">Add {clips ? "photos and videos" : "photos"} of {view.recipientName}</h1>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted">
-        <li>8 to 30 photos. 15 to 25 works best (about 6 to 9 seconds each).</li>
+        {clips ? (
+          <li>8 to 30 in total, including up to {clips.max} short videos. 15 to 25 works best (about 6 to 9 seconds each).</li>
+        ) : (
+          <li>8 to 30 photos. 15 to 25 works best (about 6 to 9 seconds each).</li>
+        )}
         <li>JPG, PNG, WebP or iPhone photos, up to 20 MB each, at least 1,000 px on the short side.</li>
-        <li>Upright photos fill a phone screen best. Wide ones get a soft blurred background.</li>
-        <li>Photos are deleted with your song and video, 30 days after your video is ready.</li>
+        {clips && (
+          <li>
+            Videos from your phone or computer, up to 200 MB each. We use the first {clips.maxSeconds} seconds, without their
+            sound (your song plays over them).
+          </li>
+        )}
+        <li>Upright {clips ? "photos and videos" : "photos"} fill a phone screen best. Wide ones get a soft blurred background.</li>
+        <li>{clips ? "Photos and videos are" : "Photos are"} deleted with your song and video, 30 days after your video is ready.</li>
       </ul>
 
       <label className="mt-4 flex items-start gap-3 rounded-2xl border border-line p-3 text-sm">
@@ -237,10 +371,10 @@ function Upload({ token, view, setView }: { token: string; view: VideoView; setV
       </label>
 
       <label className={`btn-secondary mt-4 w-full ${!rights || room <= 0 ? "pointer-events-none opacity-50" : ""}`}>
-        📷 {count ? "Add more photos" : "Choose photos"}
+        📷 {count ? (clips ? "Add more photos or videos" : "Add more photos") : clips ? "Choose photos and videos" : "Choose photos"}
         <input
           type="file"
-          accept="image/*,.heic,.heif"
+          accept={clips ? "image/*,.heic,.heif,video/*,.mov,.mp4,.m4v,.webm,.3gp" : "image/*,.heic,.heif"}
           multiple
           className="sr-only"
           disabled={!rights || room <= 0}
@@ -250,10 +384,11 @@ function Upload({ token, view, setView }: { token: string; view: VideoView; setV
           }}
         />
       </label>
-      {!rights && <p className="mt-2 text-center text-xs text-muted">Tick the first box to choose photos.</p>}
+      {!rights && <p className="mt-2 text-center text-xs text-muted">Tick the first box to choose {clips ? "photos and videos" : "photos"}.</p>}
 
       <p className="mt-4 font-semibold" aria-live="polite">
-        {count} of {view.max} photos {count < view.min ? `(at least ${view.min})` : "✓"}
+        {count} of {view.max} {clips ? "photos and videos" : "photos"} {count < view.min ? `(at least ${view.min})` : "✓"}
+        {clips && clipsHave ? ` · ${clipsHave} of ${clips.max} videos` : ""}
         {uploading ? " · uploading…" : ""}
       </p>
       <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -261,11 +396,12 @@ function Upload({ token, view, setView }: { token: string; view: VideoView; setV
           <div key={p.id} className="relative aspect-square overflow-hidden rounded-xl bg-line">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={p.url} alt="" className="h-full w-full object-cover" loading="lazy" />
+            {p.clip && <ClipBadge seconds={p.seconds} />}
             <button
               type="button"
               onClick={() => remove(p.id)}
               className="absolute top-1 right-1 h-8 w-8 rounded-full bg-ink/80 text-sm font-bold text-white"
-              aria-label="Remove photo"
+              aria-label={p.clip ? "Remove video" : "Remove photo"}
             >
               ✕
             </button>
@@ -286,7 +422,16 @@ function Upload({ token, view, setView }: { token: string; view: VideoView; setV
                 </span>
               </>
             ) : (
-              <span className="text-muted">{i.state === "uploading" ? "Uploading…" : "Waiting…"}</span>
+              <span className="text-muted">
+                {i.kind === "clip" ? "🎬 " : ""}
+                {i.state === "preparing"
+                  ? "Preparing video… (up to a minute)"
+                  : i.state === "uploading"
+                    ? i.kind === "clip" && i.pct != null
+                      ? `Uploading ${i.pct}%`
+                      : "Uploading…"
+                    : "Waiting…"}
+              </span>
             )}
           </div>
         ))}
@@ -294,7 +439,7 @@ function Upload({ token, view, setView }: { token: string; view: VideoView; setV
 
       {msg && <p className="mt-3 text-sm font-semibold text-pink-dark">{msg}</p>}
       <button type="button" onClick={next} disabled={busy || uploading || count < view.min || !rights} className="btn-primary mt-5 w-full">
-        Next: match photos to the lyrics
+        Next: match {clips ? "photos and videos" : "photos"} to the lyrics
       </button>
       <BackToSong view={view} />
     </Card>
@@ -353,6 +498,8 @@ function Storyboard({ token, view, setView }: { token: string; view: VideoView; 
       <p className="mt-2 text-sm text-muted">
         We matched your photos to the lyrics. Use the arrows to swap photos, or ✕ to leave one out. Each photo plays
         while its lines are sung, with a slow zoom.
+        {order.some((id) => photos.get(id)?.clip) &&
+          " Videos play from their start without sound; if a video is shorter than its lines, its last moment holds on screen."}
       </p>
       <ol className="mt-4 space-y-2">
         {order.map((id, i) => {
@@ -360,8 +507,11 @@ function Storyboard({ token, view, setView }: { token: string; view: VideoView; 
           const label = slots[i] ? slotLabel(beats, slots[i], view.breakLabel) : { lines: [], note: null };
           return (
             <li key={id} className="flex gap-3 rounded-2xl border border-line p-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p?.url} alt="" className="h-24 w-20 flex-none rounded-lg object-cover" />
+              <div className="relative h-24 w-20 flex-none overflow-hidden rounded-lg">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p?.url} alt="" className="h-full w-full object-cover" />
+                {p?.clip && <ClipBadge seconds={p.seconds} />}
+              </div>
               <div className="min-w-0 flex-1 text-sm">
                 {label.note && <p className="text-xs font-bold uppercase tracking-wide text-muted">{label.note}</p>}
                 {label.lines.map((l, k) => (
@@ -416,7 +566,7 @@ function Storyboard({ token, view, setView }: { token: string; view: VideoView; 
         {busy ? "Starting…" : "🎬 Make my video"}
       </button>
       <button type="button" onClick={edit} disabled={busy} className="btn-secondary mt-2 w-full">
-        Add or change photos
+        {view.clips ? "Add or change photos and videos" : "Add or change photos"}
       </button>
       <p className="mt-3 text-center text-xs text-muted">Ready in about 15 minutes, in phone and TV sizes. Once it starts, the photos can&apos;t be changed.</p>
     </Card>
@@ -452,6 +602,14 @@ function Delivered({ view }: { view: VideoView }) {
       </p>
       <BackToSong view={view} />
     </Card>
+  );
+}
+
+function ClipBadge({ seconds }: { seconds: number | null }) {
+  return (
+    <span className="absolute bottom-1 left-1 rounded-full bg-ink/80 px-2 py-0.5 text-xs font-bold text-white">
+      ▶ {seconds != null ? `0:${String(Math.round(seconds)).padStart(2, "0")}` : "video"}
+    </span>
   );
 }
 

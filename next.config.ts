@@ -7,7 +7,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/video/**": ["./video/engine/*.py", "./video/fonts/*.otf"],
     "/api/internal/video-run": ["./video/engine/*.py", "./video/fonts/*.otf"],
+    // Video clips are trimmed and checked with ffmpeg (a static Linux build, about 80 MB).
+    "/api/video/[token]/clips": ["./node_modules/ffmpeg-static/ffmpeg"],
   },
+  // Keep ffmpeg-static as a normal Node require so it finds its binary next to itself.
+  serverExternalPackages: ["ffmpeg-static"],
   partialPrefetching: true,
   turbopack: {
     rules: {

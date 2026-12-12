@@ -3,7 +3,7 @@ import { errorJson, json } from "@/lib/http";
 import { deleteSongs } from "@/lib/storage";
 import { alertOwner } from "@/lib/email";
 import { checkMusicBudget } from "@/lib/budget";
-import { deleteFiles } from "@/lib/storage";
+import { deleteFiles, deletePrefix } from "@/lib/storage";
 import { videoBlobPaths, videosReady, type Video } from "@/lib/video/db";
 
 export const maxDuration = 60;
@@ -59,6 +59,7 @@ export async function GET(req: Request) {
     // Kept for a CyberTipline report (see the runbook on /api/admin/videos). Never auto-deleted.
     if ((v.analysis?.reviews ?? []).some((r) => r.safety === "minor_sexual")) continue;
     await deleteFiles(videoBlobPaths(v));
+    await deletePrefix(`videos/${v.id}/uploads/`); // any clip original left by a dropped upload
     await sql`UPDATE videos SET files_deleted_at = now() WHERE id = ${v.id}`;
     await logEvent(v.order_id, "video_files_deleted", { video: v.id });
     videosDeleted++;

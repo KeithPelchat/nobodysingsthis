@@ -1,7 +1,8 @@
 import type { Order } from "@/lib/db";
 import { BRAND, STYLES, type StyleKey } from "@/lib/config";
 import { isExpired } from "@/lib/songView";
-import { PHOTO_MAX, PHOTO_MIN, VIDEO_FORMATS, type VideoFormat } from "./config";
+import { blobStorageEnabled } from "@/lib/storage";
+import { CLIP_MAX, CLIP_MAX_BYTES, CLIP_MAX_SECONDS, clipsEnabled, PHOTO_MAX, PHOTO_MIN, VIDEO_FORMATS, type VideoFormat } from "./config";
 import type { Video } from "./db";
 
 /** What the buyer's video page may show. Never includes storage paths or safety details. */
@@ -22,7 +23,10 @@ export type VideoView = {
   songUrl: string;
   lyrics: Order["lyrics"];
   breakLabel: string;
-  photos: { id: string; url: string; warn: string | null }[];
+  /** Photos and clips. A clip's url is its first frame; seconds is how long it plays (at most 10). */
+  photos: { id: string; url: string; warn: string | null; clip: boolean; seconds: number | null }[];
+  /** Video clip uploads, when switched on: how many, how big, and where the browser sends them. */
+  clips: { max: number; maxBytes: number; maxSeconds: number; upload: "blob" | "local"; prefix: string } | null;
   min: number;
   max: number;
   /** Proposed or approved photo order (ids). */
@@ -70,8 +74,17 @@ export function videoView(v: Video, o: Order): VideoView {
           .filter((p) => (reviews.get(p.id)?.safety ?? "ok") === "ok")
           .map((p) => {
             const q = reviews.get(p.id)?.quality;
-            return { id: p.id, url: `${base}/photos/${p.id}`, warn: q && q !== "ok" ? (WARN[q] ?? null) : null };
+            return {
+              id: p.id,
+              url: `${base}/photos/${p.id}`,
+              warn: q && q !== "ok" ? (WARN[q] ?? null) : null,
+              clip: p.kind === "clip",
+              seconds: p.kind === "clip" ? (p.seconds ?? null) : null,
+            };
           }),
+    clips: clipsEnabled()
+      ? { max: CLIP_MAX, maxBytes: CLIP_MAX_BYTES, maxSeconds: CLIP_MAX_SECONDS, upload: blobStorageEnabled() ? "blob" : "local", prefix: `videos/${v.id}/uploads/` }
+      : null,
     min: PHOTO_MIN,
     max: PHOTO_MAX,
     order: v.storyboard?.order ?? v.analysis?.order ?? v.photos.map((p) => p.id),

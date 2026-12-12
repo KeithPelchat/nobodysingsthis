@@ -1,4 +1,7 @@
-import { put, get, del } from "@vercel/blob";
+import { put, get, del, list } from "@vercel/blob";
+import { createWriteStream } from "node:fs";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
@@ -15,6 +18,8 @@ const blobEnabled = () => {
   if (isProduction()) throw new Error("No Blob store connected: connect a private Blob store to the project");
   return false;
 };
+/** True when files go to Vercel Blob (always in production), false for local ./.data files. */
+export const blobStorageEnabled = () => blobEnabled();
 const localDir = () => path.join(process.cwd(), ".data", "songs");
 
 export async function saveSong(orderId: string, audio: Buffer, contentType: string): Promise<string> {
@@ -140,4 +145,49 @@ export async function deleteFiles(pathnames: string[]): Promise<void> {
     return;
   }
   await Promise.all(pathnames.map((p) => rm(safeLocal(p), { force: true })));
+}
+
+/** Copy a private file to a local path (for ffmpeg), streaming so big videos don't sit in memory. */
+export async function downloadToFile(pathname: string, dest: string): Promise<boolean> {
+  const r = await readFileRange(pathname);
+  if (!r) return false;
+  await pipeline(Readable.fromWeb(r.stream as import("node:stream/web").ReadableStream), createWriteStream(dest));
+  return true;
+}
+
+/**
+ * Local development only: write an uploaded body to ./.data/blob/<path>, stopping past maxBytes.
+ * In production, browsers upload straight to Blob instead.
+ */
+export async function saveLocalStream(pathname: string, body: ReadableStream<Uint8Array>, maxBytes: number): Promise<number> {
+  if (blobEnabled()) throw new Error("saveLocalStream is for local development only");
+  const file = safeLocal(pathname);
+  await mkdir(path.dirname(file), { recursive: true });
+  let n = 0;
+  const limited = Readable.fromWeb(body as import("node:stream/web").ReadableStream).map((chunk: Buffer) => {
+    n += chunk.length;
+    if (n > maxBytes) throw new Error("too big");
+    return chunk;
+  });
+  try {
+    await pipeline(limited, createWriteStream(file));
+  } catch (e) {
+    await rm(file, { force: true });
+    throw e;
+  }
+  return n;
+}
+
+/** Delete every file under a folder (for leftovers such as an upload that was never processed). */
+export async function deletePrefix(prefix: string): Promise<void> {
+  if (blobEnabled()) {
+    let cursor: string | undefined;
+    do {
+      const page = await list({ prefix, cursor, limit: 1000 });
+      if (page.blobs.length) await del(page.blobs.map((b) => b.pathname));
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+    return;
+  }
+  await rm(safeLocal(prefix), { recursive: true, force: true });
 }

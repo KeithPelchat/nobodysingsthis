@@ -20,7 +20,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/video/[token]/p
   });
 }
 
-// DELETE: remove a photo while still uploading.
+// DELETE: remove a photo or clip while still uploading.
 export async function DELETE(_req: Request, ctx: RouteContext<"/api/video/[token]/photos/[photoId]">) {
   try {
     const { token, photoId } = await ctx.params;
@@ -36,7 +36,7 @@ export async function DELETE(_req: Request, ctx: RouteContext<"/api/video/[token
       WHERE id = ${found.video.id} AND status = 'paid'
       RETURNING *`;
     if (!rows[0]) return errorJson("Photos can't be changed right now.", 409);
-    await deleteFiles([photo.path, photo.thumb]);
+    await deleteFiles([photo.path, photo.thumb, ...(photo.sheet ? [photo.sheet] : [])]);
     return json(videoView(rows[0], found.order));
   } catch (e) {
     return serverError(e, "video-photo-delete");

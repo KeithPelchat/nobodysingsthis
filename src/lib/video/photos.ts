@@ -68,7 +68,7 @@ const ReviewSchema = z.object({
   order: z.array(z.string()).describe("Photo labels, one per slot, in slot order; every usable photo exactly once"),
 });
 
-const SYSTEM = `You help make a photo slideshow video for a funny custom song. The buyer uploaded photos of the person or pet the song is about.
+const SYSTEM = `You help make a photo slideshow video for a funny custom song. The buyer uploaded photos (and maybe a few short video clips) of the person or pet the song is about.
 
 For each photo:
 - safety: flag only real problems: sexual content or nudity (sexual), anything sexual involving a minor (minor_sexual), gore or graphic injury (graphic_violence), hate symbols (hate), or something else clearly unfit (other_unsafe). Ordinary photos of kids, pets, parties, swimwear at the beach, costumes and silly faces are ok.
@@ -76,7 +76,9 @@ For each photo:
 - focus: the centre of the main subject (a face or the pet), so we can frame and zoom on it. Give only the point, never describe faces in detail or say who a person is.
 - about: a few words on what the photo shows.
 
-Then put the usable photos in an order for the slots. Each slot plays during the lyric lines shown. Match photos to lines where it fits (a beach photo on a beach line, a puppy photo early, a sweet photo on the tender lines), and otherwise keep a natural story order. Put a clear, happy photo of the subject first. Leave out photos you flagged for safety. If there are more slots than usable photos, still list each usable photo once.`;
+Some items are short video clips (their label says so). For a clip you see one image with 4 frames from it, tiled 2x2. Judge safety on all 4 frames together, and judge quality on how the clip looks; a clip is never "not_a_photo" or "screenshot" just for being a video. For a clip, give focus 0.5, 0.5 (it moves, so we keep it centred), and say what happens in the clip under about, for example "dog catches a frisbee".
+
+Then put the usable photos and clips in an order for the slots. Each slot plays during the lyric lines shown. Match photos to lines where it fits (a beach photo on a beach line, a puppy photo early, a sweet photo on the tender lines), and otherwise keep a natural story order. Put a clear, happy photo of the subject first. Leave out photos you flagged for safety. If there are more slots than usable photos, still list each usable photo once.`;
 
 /** Ask Claude to check the photos and propose an order. Mock mode returns upload order. */
 export async function reviewPhotos(order: Order, video: Video): Promise<VideoAnalysis> {
@@ -109,9 +111,10 @@ export async function reviewPhotos(order: Order, video: Video): Promise<VideoAna
 
   const content: Parameters<typeof claudeJson>[0]["user"] = [];
   for (let i = 0; i < photos.length; i++) {
-    const buf = await readFileBuffer(photos[i].thumb);
-    if (!buf) throw new Error(`Missing preview for photo ${photos[i].id}`);
-    content.push({ type: "text", text: labels[i] });
+    const p = photos[i];
+    const buf = await readFileBuffer(p.kind === "clip" && p.sheet ? p.sheet : p.thumb);
+    if (!buf) throw new Error(`Missing preview for photo ${p.id}`);
+    content.push({ type: "text", text: p.kind === "clip" ? `${labels[i]} (video clip, ${Math.round(p.seconds ?? 0)} s: 4 frames from it)` : labels[i] });
     content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: buf.toString("base64") } });
   }
   content.push({
@@ -127,8 +130,10 @@ ${slotText}`,
   const clamp = (n: number) => Math.min(0.95, Math.max(0.05, Number.isFinite(n) ? n : 0.5));
   const reviews: PhotoReview[] = photos.map((p, i) => {
     const r = byLabel.get(labels[i]);
+    // A clip moves, so its framing stays centred.
+    const quality = p.kind === "clip" && (r?.quality === "not_a_photo" || r?.quality === "screenshot") ? "ok" : r?.quality;
     return r
-      ? { id: p.id, safety: r.safety, quality: r.quality, focus: [clamp(r.focus_x), clamp(r.focus_y)], about: r.about.slice(0, 80) }
+      ? { id: p.id, safety: r.safety, quality: quality ?? "ok", focus: p.kind === "clip" ? [0.5, 0.5] : [clamp(r.focus_x), clamp(r.focus_y)], about: r.about.slice(0, 80) }
       : { id: p.id, safety: "ok", quality: "ok", focus: [0.5, 0.45], about: "" };
   });
   return { reviews, order: normalizeOrder(out.order, labels, photos, reviews), model: CLAUDE_MODEL, at: new Date().toISOString() };

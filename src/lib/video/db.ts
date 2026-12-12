@@ -21,7 +21,15 @@ export type VideoPhoto = {
   h: number;
   bytes: number;
   at: string;
+  /** Set for a video clip: path is then a short, muted MP4 and thumb its first frame. */
+  kind?: "clip";
+  /** Clip only: seconds of video we kept (at most CLIP_MAX_SECONDS). */
+  seconds?: number;
+  /** Clip only: a 2x2 sheet of frames from the clip, for the safety check and Keith's review. */
+  sheet?: string;
 };
+
+export const isClip = (p: VideoPhoto) => p.kind === "clip";
 
 export type PhotoReview = {
   id: string;
@@ -111,10 +119,13 @@ export async function getVideoWithOrder(token: string): Promise<{ video: Video; 
   return rows[0] ? { video, order: rows[0] } : null;
 }
 
-/** All blob paths a video owns: photos, previews, rendered files and posters. */
+/** All blob paths a video owns: photos and clips, previews, rendered files and posters. */
 export function videoBlobPaths(v: Video): string[] {
   const paths: string[] = [];
-  for (const p of v.photos) paths.push(p.path, p.thumb);
+  for (const p of v.photos) {
+    paths.push(p.path, p.thumb);
+    if (p.sheet) paths.push(p.sheet);
+  }
   for (const o of Object.values(v.outputs)) {
     if (!o) continue;
     paths.push(o.path);
