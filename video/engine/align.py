@@ -10,6 +10,7 @@ import re
 from difflib import SequenceMatcher
 
 LOW_SCORE = 0.3  # below this the line was not heard clearly; its time is interpolated
+MIN_GAP = 1.0  # seconds between the middles of two lines, so every line gets screen time
 
 
 def words(s: str):
@@ -105,6 +106,11 @@ def line_times(beats, plan, wins, duration):
         q = next((j for j in range(i + 1, n) if not guessed[j]), None)
         if p is not None and q is not None:
             centres[i] = centres[p] + (centres[q] - centres[p]) * (i - p) / (q - p)
+    # Refining and interpolating can leave two lines at (nearly) the same moment, which would
+    # squeeze one of them off screen. Keep the middles in sung order, at least MIN_GAP apart.
+    for i in range(1, n):
+        if centres[i] < centres[i - 1] + MIN_GAP:
+            centres[i] = centres[i - 1] + MIN_GAP
     out = []
     sec = [beats[i]["section"] for i in idx]
     for i in range(n):
@@ -123,14 +129,14 @@ def line_times(beats, plan, wins, duration):
             end = c + (c - start)
         start = max(0.0, min(start, c - 0.8))
         end = min(duration, max(end, c + 0.8))
-        out.append(
-            {
-                "beat": idx[i],
-                "start": round(start, 2),
-                "end": round(end, 2),
-                "centre": round(c, 2),
-                "score": round(scores[i], 2),
-                "guessed": guessed[i],
-            }
-        )
+        out.append({"beat": idx[i], "start": start, "end": end, "centre": c, "score": round(scores[i], 2), "guessed": guessed[i]})
+    # One line on screen at a time: where two lines overlap (often across a section boundary,
+    # where the last line of one section is given as long after its middle as before it),
+    # meet in the middle of the overlap, kept at least 0.4 s from either line's middle.
+    for a, b in zip(out, out[1:]):
+        if a["end"] > b["start"]:
+            cut = min(max((a["end"] + b["start"]) / 2, a["centre"] + 0.4), b["centre"] - 0.4)
+            a["end"] = b["start"] = cut
+    for l in out:
+        l["start"], l["end"], l["centre"] = round(l["start"], 2), round(l["end"], 2), round(l["centre"], 2)
     return out

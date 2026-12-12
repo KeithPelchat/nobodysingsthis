@@ -9,7 +9,7 @@ import { kickVideoJob, mask } from "@/lib/video/job";
 // Photo video orders, for Keith. Basic auth like the order log (any username, ADMIN_PASSWORD).
 // GET  /api/admin/videos                      -> HTML table, held videos first
 // GET  /api/admin/videos?photo=<video>:<id>   -> a photo preview (never one flagged minor_sexual)
-// POST /api/admin/videos  action=release|retry&id=<video>
+// POST /api/admin/videos  action=release|retry|rerender&id=<video>
 
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -56,7 +56,7 @@ function row(r: Row): string {
     .map((p) => {
       const rv = reviews.get(p.id);
       if (rv?.safety === "minor_sexual") return `<span class="flag">[hidden: minor_sexual]</span>`;
-      const flag = rv && rv.safety !== "ok" ? `<span class="flag">${esc(rv.safety)}</span>` : "";
+      const flag = rv && rv.safety !== "ok" ? `<span class="flag">${esc(rv.safety)}${p.kind === "clip" ? " (video clip, 4 frames)" : ""}</span>` : "";
       return r.status === "held" && rv && rv.safety !== "ok"
         ? `${flag}<a href="?photo=${esc(r.id)}:${esc(p.id)}"><img src="?photo=${esc(r.id)}:${esc(p.id)}" alt=""></a>`
         : "";
@@ -70,11 +70,13 @@ function row(r: Row): string {
   const actions: string[] = [];
   if (r.status === "held" && !csam) actions.push(form(r.id, "release", "Release"));
   if (r.status === "failed" && r.render_attempts < VIDEO_MAX_ATTEMPTS) actions.push(form(r.id, "retry", "Retry render"));
+  if (r.status === "delivered" && r.render_attempts < VIDEO_MAX_ATTEMPTS && !r.files_deleted_at)
+    actions.push(form(r.id, "rerender", "Re-render"));
   return `<tr class="${esc(r.status)}">
 <td>${esc(r.created_at.toISOString().slice(0, 16).replace("T", " "))}</td>
 <td><b>${esc(r.status)}</b>${r.ad_optin ? "<br>ad opt-in ✓" : ""}</td>
 <td>${esc(r.recipient_name)}<br>${esc(r.buyer_email)}<br><a href="${esc(BRAND.siteUrl)}/song/${esc(r.song_token)}">song</a> · <a href="${esc(BRAND.siteUrl)}/video/${esc(r.token)}">video page</a></td>
-<td>${r.photos.length}${photos ? `<br>${photos}` : ""}</td>
+<td>${r.photos.length}${r.photos.some((p) => p.kind === "clip") ? ` (${r.photos.filter((p) => p.kind === "clip").length} clips)` : ""}${photos ? `<br>${photos}` : ""}</td>
 <td>${r.amount_cents != null ? `$${(r.amount_cents / 100).toFixed(2)}` : ""}<br>${esc(r.stripe_payment_intent ?? "")}</td>
 <td>${r.render_attempts}${timing?.totalSeconds ? `<br>${timing.totalSeconds}s` : ""}</td>
 <td>${esc(r.held_reason ?? "")}${flags}${r.last_error ? `<div class="flag">${esc(r.last_error.slice(0, 300))}</div>` : ""}${transcript}</td>
@@ -99,7 +101,8 @@ async function photoPreview(spec: string): Promise<Response> {
   const p = v?.photos.find((x) => x.id === photoId);
   const rv = v?.analysis?.reviews.find((x) => x.id === photoId);
   if (!v || !p || rv?.safety === "minor_sexual") return new Response("Not found", { status: 404 });
-  const file = await readFileRange(p.thumb);
+  // A clip shows its sheet of frames: that is what the photo check looked at.
+  const file = await readFileRange(p.sheet ?? p.thumb);
   if (!file) return new Response("Not found", { status: 404 });
   return new Response(file.stream, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" } });
 }
@@ -139,6 +142,11 @@ export async function POST(req: Request) {
       await db()`UPDATE videos SET status = 'storyboard', analysis = ${db().json(analysis as never)}, held_reason = NULL, updated_at = now() WHERE id = ${id} AND status = 'held'`;
       await logEvent(order?.id ?? null, "video_released", { video: id, by: "admin", to: "storyboard" });
     }
+  } else if (action === "rerender" && v.status === "delivered" && v.render_attempts < VIDEO_MAX_ATTEMPTS && !v.files_deleted_at) {
+    // Make a delivered video again (after a render fix). Its checks were already passed or released.
+    await db()`UPDATE videos SET status = 'queued', release_checks = true, updated_at = now() WHERE id = ${id} AND status = 'delivered'`;
+    await logEvent(order?.id ?? null, "video_rerender", { video: id, by: "admin" });
+    await kickVideoJob(id);
   } else if (action === "retry" && v.status === "failed" && v.render_attempts < VIDEO_MAX_ATTEMPTS) {
     await db()`UPDATE videos SET status = 'queued', updated_at = now() WHERE id = ${id} AND status = 'failed'`;
     await logEvent(order?.id ?? null, "video_retry", { video: id, by: "admin" });

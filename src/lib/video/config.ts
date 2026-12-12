@@ -33,3 +33,27 @@ export function isVideoFormat(s: string): s is VideoFormat {
 /** Renders per paid video: the first try plus one automatic retry (Keith can retry by hand twice more). */
 export const VIDEO_AUTO_ATTEMPTS = 2;
 export const VIDEO_MAX_ATTEMPTS = 4;
+
+// ---- Video clips (buyers can mix short phone videos in with their photos) ----
+
+/** Clip uploads are off unless VIDEO_CLIPS=1 (and the add-on itself is on), so they can ship dark. */
+export function clipsEnabled(): boolean {
+  return videoAddonEnabled() && process.env.VIDEO_CLIPS === "1";
+}
+/** Clips per video. They count toward PHOTO_MAX like photos. */
+export const CLIP_MAX = 5;
+/** The original file the buyer picks. It goes straight from the browser to storage. */
+export const CLIP_MAX_BYTES = 200 * 1024 * 1024;
+/** We keep and play only this much from the start of each clip. */
+export const CLIP_MAX_SECONDS = 10;
+export const CLIP_MIN_SECONDS = 1;
+/** Backstop on the server: the clip's short side, in pixels. */
+export const CLIP_MIN_SHORT_SIDE = 360;
+/** File types a clip upload may have, by extension (storage decides the type from it). */
+export const CLIP_TYPES: Record<string, string> = {
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  m4v: "video/x-m4v",
+  webm: "video/webm",
+  "3gp": "video/3gpp",
+};

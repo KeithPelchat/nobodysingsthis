@@ -112,17 +112,20 @@ export async function runVideoJob(videoId: string): Promise<void> {
     // The song page (and so the video) stays up at least 30 days after the video is delivered.
     await db()`UPDATE orders SET expires_at = GREATEST(expires_at, now() + interval '30 days') WHERE id = ${order.id}`;
     await logEvent(order.id, "video_delivered", { video: video.id, seconds: timing.totalSeconds });
-    try {
-      await sendVideoReady({
-        to: order.buyer_email,
-        recipientName: order.recipient_name,
-        link: `${BRAND.siteUrl}/video/${video.token}`,
-        videoId: video.id,
-        gift: Boolean(order.gift_token),
-      });
-      await db()`UPDATE videos SET buyer_emailed_at = now() WHERE id = ${video.id}`;
-    } catch (e) {
-      await alertOwner("Video ready email failed", { video: video.id, error: String(e) });
+    // Email once: a re-render (Keith fixing a video) doesn't email the buyer again.
+    if (!video.buyer_emailed_at) {
+      try {
+        await sendVideoReady({
+          to: order.buyer_email,
+          recipientName: order.recipient_name,
+          link: `${BRAND.siteUrl}/video/${video.token}`,
+          videoId: video.id,
+          gift: Boolean(order.gift_token),
+        });
+        await db()`UPDATE videos SET buyer_emailed_at = now() WHERE id = ${video.id}`;
+      } catch (e) {
+        await alertOwner("Video ready email failed", { video: video.id, error: String(e) });
+      }
     }
   } catch (e) {
     const msg = String((e as Error)?.message ?? e).slice(0, 1000);
@@ -179,10 +182,20 @@ export function buildJob(order: Order, video: Video) {
   const beats = songBeats(order.lyrics!);
   const slots = planSlots(beats, sb.order.length);
   const focus = new Map((video.analysis?.reviews ?? []).map((r) => [r.id, r.focus]));
+  const items = new Map(video.photos.map((p) => [p.id, p]));
   return {
     beats,
     plan: sectionPlan(),
-    slots: slots.map((s, i) => ({ ...s, photo: `${sb.order[i]}.jpg`, focus: focus.get(sb.order[i]) ?? [0.5, 0.45] })),
+    slots: slots.map((s, i) => {
+      const item = items.get(sb.order[i]);
+      const clip = item?.kind === "clip";
+      return {
+        ...s,
+        photo: `${sb.order[i]}.${clip ? "mp4" : "jpg"}`,
+        focus: focus.get(sb.order[i]) ?? [0.5, 0.45],
+        ...(clip ? { clip: true, seconds: item.seconds ?? null, w: item.w, h: item.h } : {}),
+      };
+    }),
     captions: sb.captions,
     recipient: order.recipient_name,
     title: order.lyrics!.title,
@@ -203,9 +216,9 @@ async function writeInputs(sbx: Sandbox, video: Video, job: ReturnType<typeof bu
   if (!song) throw new Error("Song file missing");
   files.push({ path: `${ROOT}/work/song.mp3`, content: new Uint8Array(await new Response(song.stream).arrayBuffer()) });
   await sbx.writeFiles(files);
-  // Photos in small batches to keep each request modest.
+  // Photos in small batches to keep each request modest; clips (a few MB each) one at a time.
   const used = new Set(video.storyboard!.order);
-  const photos = video.photos.filter((p) => used.has(p.id));
+  const photos = video.photos.filter((p) => used.has(p.id) && p.kind !== "clip");
   for (let i = 0; i < photos.length; i += 6) {
     const batch = [];
     for (const p of photos.slice(i, i + 6)) {
@@ -214,6 +227,11 @@ async function writeInputs(sbx: Sandbox, video: Video, job: ReturnType<typeof bu
       batch.push({ path: `${ROOT}/work/photos/${p.id}.jpg`, content: new Uint8Array(buf) });
     }
     await sbx.writeFiles(batch);
+  }
+  for (const c of video.photos.filter((p) => used.has(p.id) && p.kind === "clip")) {
+    const buf = await readFileBuffer(c.path);
+    if (!buf) throw new Error(`Clip ${c.id} missing`);
+    await sbx.writeFiles([{ path: `${ROOT}/work/photos/${c.id}.mp4`, content: new Uint8Array(buf) }]);
   }
 }
 
