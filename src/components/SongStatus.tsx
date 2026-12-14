@@ -231,10 +231,10 @@ function VideoBox({ token, view }: { token: string; view: SongView }) {
   if (!v.offer && v.url) {
     return (
       <div className="mt-6 rounded-2xl border-2 border-ink bg-sun/30 p-4">
-        <p className="font-semibold">🎬 Your photo video</p>
+        <p className="font-semibold">🎬 {v.clips ? "Your video" : "Your photo video"}</p>
         <p className="text-sm text-muted">{VIDEO_STATUS[v.status ?? ""] ?? "In progress"}</p>
         <a href={v.url} className="btn-primary mt-3 w-full">
-          {v.status === "delivered" ? "Watch my video" : v.status === "paid" ? "Add my photos" : "Open my video page"}
+          {v.status === "delivered" ? "Watch my video" : v.status === "paid" ? (v.clips ? "Add my photos and videos" : "Add my photos") : "Open my video page"}
         </a>
       </div>
     );
@@ -255,13 +255,20 @@ function VideoBox({ token, view }: { token: string; view: SongView }) {
   }
   return (
     <div className="mt-6 rounded-2xl border-2 border-ink bg-sun/30 p-4">
-      <p className="font-display text-xl font-bold">🎬 Turn it into a photo video</p>
-      <p className="mt-1 text-sm">
-        Add 8 to 30 photos of {view.recipientName}. We set them to the whole song with the lyrics on screen, in phone
-        and TV sizes. You approve which photo goes with which line first.
-      </p>
+      <p className="font-display text-xl font-bold">🎬 {v.clips ? "Turn it into a video" : "Turn it into a photo video"}</p>
+      {v.clips ? (
+        <p className="mt-1 text-sm">
+          Add 8 to 30 photos and short videos of {view.recipientName} (up to 5 videos). We set them to the whole song
+          with the lyrics on screen, in phone and TV sizes. You approve which photo or video goes with which line first.
+        </p>
+      ) : (
+        <p className="mt-1 text-sm">
+          Add 8 to 30 photos of {view.recipientName}. We set them to the whole song with the lyrics on screen, in phone
+          and TV sizes. You approve which photo goes with which line first.
+        </p>
+      )}
       <button type="button" onClick={buy} disabled={busy} className="btn-primary mt-3 w-full">
-        {busy ? "Opening checkout…" : `Make a photo video (${v.price})`}
+        {busy ? "Opening checkout…" : `${v.clips ? "Make my video" : "Make a photo video"} (${v.price})`}
       </button>
       {msg && <p className="mt-2 text-sm font-semibold text-pink-dark">{msg}</p>}
     </div>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LegalPage from "@/components/LegalPage";
 import { BRAND, managedPayments, TAX_BEHAVIOR } from "@/lib/config";
-import { videoAddonEnabled } from "@/lib/video/config";
+import { CLIP_MAX, CLIP_MAX_SECONDS, clipsEnabled, videoAddonEnabled } from "@/lib/video/config";
 import { reactionsFlag } from "@/lib/reactions/config";
 
 export const metadata: Metadata = { title: "Terms" };
@@ -10,9 +10,10 @@ const OWNER = process.env.NEXT_PUBLIC_LEGAL_NAME || BRAND.name;
 
 export default function Terms() {
   const video = videoAddonEnabled();
+  const clips = clipsEnabled();
   const reactions = reactionsFlag();
   return (
-    <LegalPage title="Terms of Service" updated={reactions ? "December 15, 2026" : video ? "December 3, 2026" : "December 1, 2026"}>
+    <LegalPage title="Terms of Service" updated={reactions ? "December 15, 2026" : clips ? "December 14, 2026" : video ? "December 3, 2026" : "December 1, 2026"}>
       <p>
         These terms cover your use of {BRAND.name} (&ldquo;we&rdquo;, &ldquo;us&rdquo;), operated by {OWNER}. By
         ordering a song you agree to them.
@@ -27,13 +28,18 @@ export default function Terms() {
         <>
           <h2>Photo videos</h2>
           <p>
-            After your song is ready you can buy a photo video for $29 USD. You upload 8 to 30 photos, approve which photo
-            goes with which part of the song, and we make an MP4 video in phone and TV sizes, usually within about 15
-            minutes. By uploading, you confirm the photos are yours or you have permission to use them, and that none are
-            explicit, violent or hateful. We may hold a video for a person to review, refuse photos that break these
-            rules, and report illegal content to the authorities. You keep the rights you have in your photos; you give us
-            permission to use them only to make and deliver your video, and, only if you tick the separate box, to show the
-            finished video in our own posts and ads. To have a photo or video taken down, email us.
+            After your song is ready you can buy a photo video for $29 USD. You upload 8 to 30 photos
+            {clips
+              ? ` and short videos (up to ${CLIP_MAX} videos; we use the first ${CLIP_MAX_SECONDS} seconds of each, without its sound)`
+              : ""}
+            , approve which {clips ? "photo or video" : "photo"} goes with which part of the song, and we make an MP4
+            video in phone and TV sizes, usually within about 15 minutes. By uploading, you confirm the{" "}
+            {clips ? "photos and videos" : "photos"} are yours or you have permission to use them, and that none are
+            explicit, violent or hateful. We may hold a video for a person to
+            review, refuse uploads that break these rules, and report illegal content to the authorities. You keep the
+            rights you have in your uploads; you give us permission to use them only to make and deliver your video, and,
+            only if you tick the separate box, to show the finished video in our own posts and ads. To have a photo or
+            video taken down, email us.
           </p>
         </>
       )}

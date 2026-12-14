@@ -1,6 +1,6 @@
 import { packSongsLeft, type Order, type Pack } from "./db";
 import { BRAND, STYLES, type StyleKey } from "./config";
-import { VIDEO_PRICE_CENTS, videoAddonEnabled } from "./video/config";
+import { clipsEnabled, VIDEO_PRICE_CENTS, videoAddonEnabled } from "./video/config";
 import type { Video } from "./video/db";
 
 export function isExpired(o: Order): boolean {
@@ -21,7 +21,7 @@ export type SongView = {
   /** The song pack this order came from, if any, so the buyer can make the next song. */
   pack: { url: string; left: number; total: number } | null;
   /** Photo video add-on: offer it, or link to the video page once bought. */
-  video: { offer: boolean; price: string; url: string | null; status: string | null } | null;
+  video: { offer: boolean; price: string; url: string | null; status: string | null; clips: boolean } | null;
   /** Reactions and reviews (REACTIONS=1): where to share one, once the song is delivered. */
   share: { url: string } | null;
 };
@@ -75,9 +75,9 @@ export function songView(o: Order, pack: Pack | null = null, video: Video | null
 
 function songVideo(o: Order, v: Video | null, expired: boolean): SongView["video"] {
   if (!videoAddonEnabled() || expired) return null;
-  if (v && v.status !== "checkout") return { offer: false, price: "", url: `${BRAND.siteUrl}/video/${v.token}`, status: v.status };
+  if (v && v.status !== "checkout") return { offer: false, price: "", url: `${BRAND.siteUrl}/video/${v.token}`, status: v.status, clips: clipsEnabled() };
   if (o.status !== "delivered" || !o.takes.length) return null;
-  return { offer: true, price: `$${(VIDEO_PRICE_CENTS / 100).toFixed(0)}`, url: null, status: null };
+  return { offer: true, price: `$${(VIDEO_PRICE_CENTS / 100).toFixed(0)}`, url: null, status: null, clips: clipsEnabled() };
 }
 
 /** What the RECIPIENT's gift page may show: one chosen take, no buyer details or controls. */

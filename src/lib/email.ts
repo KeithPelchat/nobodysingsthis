@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 import { ASK_HEADLINE, ASK_REWARD, FILM_TIPS, REWARD_PROMISE } from "./reactions/copy";
 import { BRAND, mockMode } from "./config";
+import { clipsEnabled } from "./video/config";
 import { mkdir, appendFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -140,20 +141,24 @@ export async function alertOwner(subject: string, lines: Record<string, unknown>
 
 /** After the $29 video payment: the private link to upload photos. */
 export async function sendVideoUploadLink(opts: { to: string; recipientName: string; link: string; videoId: string }) {
-  const subject = `Add your photos for ${opts.recipientName}'s video 📸`;
-  const text = `Thanks for getting the photo video!
+  const clips = clipsEnabled();
+  const what = clips ? "photos and videos" : "photos";
+  const pick = clips ? "pick 8 to 30 photos and short videos (up to 5 videos)" : "pick 8 to 30 photos";
+  const product = clips ? "video" : "photo video";
+  const subject = `Add your ${what} for ${opts.recipientName}'s video 📸`;
+  const text = `Thanks for getting the ${product}!
 
-Next step: pick 8 to 30 photos for ${opts.recipientName}'s song. You'll see which photo goes with which lyric line before we make it.
+Next step: ${pick} for ${opts.recipientName}'s song. You'll see which one goes with which lyric line before we make it.
 ${opts.link}
 
-Keep this link, it's your video page. The finished video comes about 15 minutes after you approve your photos.
+Keep this link, it's your video page. The finished video comes about 15 minutes after you approve your ${what}.
 
 ${BRAND.name}`;
   const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a">${emailHeader()}
-<p>Thanks for getting the photo video!</p>
-<p>Next step: pick 8 to 30 photos for <strong>${esc(opts.recipientName)}</strong>'s song. You'll see which photo goes with which lyric line before we make it.</p>
-<p><a href="${esc(opts.link)}" style="display:inline-block;background:#e0457b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Add my photos</a></p>
-<p>Keep this link, it's your video page. The finished video comes about 15 minutes after you approve your photos.</p>
+<p>Thanks for getting the ${product}!</p>
+<p>Next step: ${pick} for <strong>${esc(opts.recipientName)}</strong>'s song. You'll see which one goes with which lyric line before we make it.</p>
+<p><a href="${esc(opts.link)}" style="display:inline-block;background:#e0457b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Add my ${what}</a></p>
+<p>Keep this link, it's your video page. The finished video comes about 15 minutes after you approve your ${what}.</p>
 <p style="color:#666;font-size:13px">${esc(BRAND.name)}</p></div>`;
   await send({ to: opts.to, subject, text, html, idempotencyKey: `video-upload-${opts.videoId}` });
 }
