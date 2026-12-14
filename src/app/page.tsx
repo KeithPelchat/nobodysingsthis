@@ -110,7 +110,7 @@ export default function Home() {
         </p>
 
         <div className="mx-auto mt-7 max-w-md rounded-3xl border-2 border-ink bg-card p-4 text-left shadow-[0_6px_0_var(--ink)]">
-          <p className="text-sm font-semibold text-muted">Real example · modern country · 2:20</p>
+          <p className="text-sm font-semibold text-muted">Example · modern country · 2:20</p>
           <p className="font-display mt-1 text-xl font-bold">&ldquo;{DEMO_LYRICS.title}&rdquo; 🐶🍖</p>
           <p className="mt-1 text-sm text-muted">
             Details given: the dog jumped on the counter and ate the whole Christmas ham.
