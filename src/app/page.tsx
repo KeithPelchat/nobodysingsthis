@@ -11,7 +11,7 @@ const FAQ = [
   },
   {
     q: "Who writes and sings it?",
-    a: "AI does. We use AI to write the lyrics from your details and to produce and sing the song. You see and approve every word before you pay.",
+    a: "AI does, and we're proud of it. Claude (an AI from Anthropic) writes your lyrics from the details you give us. Eleven Music (an AI from ElevenLabs) writes the music and sings it. No musicians were harmed in the making of this song, and we never ask it to sound like a real artist. You see every word, and can change any of them, before you pay.",
   },
   {
     q: "Can I change the lyrics?",
@@ -133,7 +133,7 @@ export default function Home() {
           <p className="text-sm text-muted">
             <strong className="text-ink">$29</strong> · See your lyrics free before you pay
           </p>
-          <p className="text-sm text-muted">Songs are written and sung by AI.</p>
+          <ProudAi className="mt-1 max-w-sm" />
         </div>
       </section>
 
@@ -213,7 +213,7 @@ export default function Home() {
             <li>✅ One free re-roll if you want a new take</li>
             <li>✅ A gift link they unwrap, with your note</li>
           </ul>
-          <p className="mt-4 text-sm text-muted">Songs are written and sung by AI.</p>
+          <ProudAi className="mt-4" />
           <Link href="/create" className="btn-primary mt-5 w-full">
             Make my song
           </Link>
@@ -254,6 +254,18 @@ export default function Home() {
           </p>
         </div>
       </section>
+    </div>
+  );
+}
+
+// We say it loud: the songs are made by AI. Shown under the hero button and in the price box.
+function ProudAi({ className = "" }: { className?: string }) {
+  return (
+    <div className={`text-center ${className}`}>
+      <p className="font-bold text-ink">Proudly made by AI. Zero musicians were harmed in the making of this song.</p>
+      <p className="mt-1 text-xs text-muted">
+        Not into AI? Totally fine. Go pay a human songwriter $200+. We&apos;ll be here when you want a laugh for $29.
+      </p>
     </div>
   );
 }

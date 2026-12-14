@@ -34,6 +34,12 @@ async function send(mail: Mail): Promise<void> {
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
+// The logo at the top of every customer email. A PNG (email apps don't show SVG), 2x for sharp
+// screens, on cream so it reads in dark mode too. The alt text stands in when images are off.
+function emailHeader() {
+  return `<p style="margin:0 0 20px"><a href="${BRAND.siteUrl}"><img src="${BRAND.siteUrl}/brand/wordmark-email.png" width="200" height="51" alt="${BRAND.name}" style="display:block;border:0;width:200px;height:auto;font-weight:bold;font-size:20px;color:#b92d5f"></a></p>`;
+}
+
 export async function sendSongReady(opts: {
   to: string;
   recipientName: string;
@@ -64,7 +70,7 @@ ${packText}
 Songs are written and sung by AI.
 
 ${BRAND.name}`;
-  const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a">
+  const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a">${emailHeader()}
 <p>Your custom song for <strong>${esc(opts.recipientName)}</strong> is ready!</p>
 <p><a href="${esc(opts.link)}" style="display:inline-block;background:#e0457b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Listen and download</a></p>
 <p>Giving it as a gift? <a href="${esc(opts.link)}#gift" style="color:#b92d5f;font-weight:600">Send it as a gift 🎁</a> to get a link made for ${esc(opts.recipientName)}: they unwrap it, see your note, and hear the song.</p>
@@ -86,7 +92,7 @@ You have ${left} more songs to make, whenever you like. They don't expire. Keep 
 ${opts.url}
 
 ${BRAND.name}`;
-  const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a">
+  const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a">${emailHeader()}
 <p>Thanks for getting a <strong>${opts.total}-song pack</strong>!</p>
 <p>Your song for <strong>${esc(opts.recipientName)}</strong> is being made now. We'll email you when it's ready.</p>
 <p>You have <strong>${left} more songs</strong> to make, whenever you like. They don't expire. Keep this link, it's your pack:</p>
@@ -128,7 +134,7 @@ ${opts.link}
 Keep this link, it's your video page. The finished video comes about 15 minutes after you approve your photos.
 
 ${BRAND.name}`;
-  const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a">
+  const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a">${emailHeader()}
 <p>Thanks for getting the photo video!</p>
 <p>Next step: pick 8 to 30 photos for <strong>${esc(opts.recipientName)}</strong>'s song. You'll see which photo goes with which lyric line before we make it.</p>
 <p><a href="${esc(opts.link)}" style="display:inline-block;background:#e0457b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Add my photos</a></p>
@@ -152,7 +158,7 @@ ${giftLine}
 The link works until the song's link expires, so download the video to keep it.
 
 ${BRAND.name}`;
-  const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a">
+  const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a">${emailHeader()}
 <p>Your photo video for <strong>${esc(opts.recipientName)}</strong> is ready!</p>
 <p><a href="${esc(opts.link)}" style="display:inline-block;background:#e0457b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Watch and download</a></p>
 <p>${esc(giftLine)}<br>The link works until the song's link expires, so download the video to keep it.</p>
