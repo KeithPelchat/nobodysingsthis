@@ -22,13 +22,15 @@ export type SongView = {
   pack: { url: string; left: number; total: number } | null;
   /** Photo video add-on: offer it, or link to the video page once bought. */
   video: { offer: boolean; price: string; url: string | null; status: string | null } | null;
+  /** Reactions and reviews (REACTIONS=1): where to share one, once the song is delivered. */
+  share: { url: string } | null;
 };
 
 export const giftUrl = (giftToken: string) => `${BRAND.siteUrl}/gift/${giftToken}`;
 export const packUrl = (packToken: string) => `${BRAND.siteUrl}/pack/${packToken}`;
 
 /** What the download page may show. Never includes storage paths. */
-export function songView(o: Order, pack: Pack | null = null, video: Video | null = null): SongView {
+export function songView(o: Order, pack: Pack | null = null, video: Video | null = null, share = false): SongView {
   const expired = isExpired(o);
   let status: SongView["status"];
   if (expired) status = "expired";
@@ -67,6 +69,7 @@ export function songView(o: Order, pack: Pack | null = null, video: Video | null
         : null,
     pack: pack && !pack.voided_at ? { url: packUrl(pack.token), left: packSongsLeft(pack), total: pack.songs_total } : null,
     video: songVideo(o, video, expired),
+    share: share && status === "delivered" && o.takes.length ? { url: `/song/${o.token}/share` } : null,
   };
 }
 
@@ -89,9 +92,11 @@ export type GiftView = {
   expiresAt: string | null;
   /** The photo video, once it is ready. */
   video: { url: string; poster: string | null; download: string } | null;
+  /** Reactions and reviews (REACTIONS=1): the recipient's share page. */
+  share: { url: string } | null;
 };
 
-export function giftView(o: Order, v: Video | null = null): GiftView {
+export function giftView(o: Order, v: Video | null = null, share = false): GiftView {
   const take = o.gift_take ?? 0;
   const status: GiftView["status"] = isExpired(o)
     ? "expired"
@@ -115,5 +120,6 @@ export function giftView(o: Order, v: Video | null = null): GiftView {
             download: `/api/gift/${o.gift_token}/video?download=1`,
           }
         : null,
+    share: share && status === "ready" && o.gift_token ? { url: `/gift/${o.gift_token}/share` } : null,
   };
 }

@@ -93,6 +93,8 @@ export type Order = {
   gift_updated_at: Date | null;
   gift_opened_at: Date | null;
   pack_id: string | null;
+  /** First time the "film the reveal" ask was shown (reactions). Missing before the SQL runs. */
+  share_prompted_at?: Date | null;
 };
 
 export type Pack = {

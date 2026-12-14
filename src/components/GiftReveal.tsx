@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import type { GiftView } from "@/lib/songView";
 import LyricsSheet from "./LyricsSheet";
+import { GIFT_FILM_LINE } from "@/lib/reactions/copy";
 
 // Recipient-side: a wrapped present, then the note, the song, the lyrics and a download.
 export default function GiftReveal({ giftToken, view }: { giftToken: string; view: GiftView }) {
@@ -53,6 +54,7 @@ export default function GiftReveal({ giftToken, view }: { giftToken: string; vie
           <span className="btn-primary mt-6">Tap to unwrap</span>
         </button>
         <p className="mt-6 text-xs text-muted">Turn your sound on 🔊</p>
+        {view.share && <p className="mt-2 text-xs text-muted">{GIFT_FILM_LINE}</p>}
       </Card>
     );
   }
@@ -117,6 +119,15 @@ export default function GiftReveal({ giftToken, view }: { giftToken: string; vie
         Written and sung by AI. Save the MP3 to keep it: this link works until{" "}
         {view.expiresAt ? new Date(view.expiresAt).toLocaleDateString() : "30 days after the song was made"}.
       </p>
+      {view.share && (
+        <div className="mt-6 rounded-2xl bg-sun/30 p-4">
+          <p className="font-semibold">{view.from ? `Send ${view.from} a thank-you 💌` : "Say thanks 💌"}</p>
+          <p className="mt-1 text-sm">Did someone film you? You can share that too.</p>
+          <a href={view.share.url} className="btn-secondary mt-3 w-full">
+            {view.from ? `Thank ${view.from} or share a video` : "Say thanks or share a video"}
+          </a>
+        </div>
+      )}
       <div className="mt-6 border-t border-line pt-5">
         <p className="font-semibold">Want to make one for someone?</p>
         <Link href="/?utm_source=gift&utm_medium=recipient" className="btn-secondary mt-2">

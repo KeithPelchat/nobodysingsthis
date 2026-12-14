@@ -3,6 +3,7 @@ import { packUrl } from "./songView";
 import { composeTake, MusicError } from "./music";
 import { saveSong } from "./storage";
 import { alertOwner, sendSongReady } from "./email";
+import { markShareAsked, reactionsLive } from "./reactions/db";
 import { BRAND, mockMode, FILE_TTL_DAYS, MAX_GENERATIONS, MUSIC_RETRIES, takesPerGeneration, type StyleKey } from "./config";
 import { checkMusicBudget } from "./budget";
 
@@ -89,14 +90,17 @@ export async function executeGeneration(order: Order, kind: GenerationKind): Pro
       try {
         const pack = await getPackForOrder(order);
         const left = pack ? packSongsLeft(pack) : 0;
+        const share = await reactionsLive().catch(() => false);
         await sendSongReady({
           to: order.buyer_email,
           recipientName: order.recipient_name,
           link: `${BRAND.siteUrl}/song/${order.token}`,
           orderId: order.id,
           pack: pack && left > 0 ? { url: packUrl(pack.token), left, total: pack.songs_total } : undefined,
+          shareUrl: share ? `${BRAND.siteUrl}/song/${order.token}/share` : undefined,
         });
         await sql`UPDATE orders SET buyer_emailed_at = now() WHERE id = ${order.id}`;
+        if (share) await markShareAsked(order.id, "email");
         await logEvent(order.id, "buyer_emailed");
       } catch (e) {
         await logEvent(order.id, "buyer_email_failed", { error: String(e) });

@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
     "/api/internal/video-run": ["./video/engine/*.py", "./video/fonts/*.otf"],
     // Video clips are trimmed and checked with ffmpeg (a static Linux build, about 80 MB).
     "/api/video/[token]/clips": ["./node_modules/ffmpeg-static/ffmpeg"],
+    // Reaction videos are cleaned (metadata removed) and sampled with the same ffmpeg.
+    "/api/share/[via]/[token]/video/finish": ["./node_modules/ffmpeg-static/ffmpeg"],
     // Link-preview cards read the logo and the Fredoka font from disk.
     "/opengraph-image": ["./src/assets/brand/*.png", "./src/assets/fonts/*.woff"],
     "/gift/[giftToken]/opengraph-image": ["./src/assets/brand/*.png", "./src/assets/fonts/*.woff"],

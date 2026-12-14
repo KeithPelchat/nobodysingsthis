@@ -1,3 +1,4 @@
+import { reactionsLive } from "@/lib/reactions/db";
 import { getVideoForOrder } from "@/lib/video/db";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -36,5 +37,5 @@ async function GiftLoader({ params }: { params: Promise<{ giftToken: string }> }
   const { giftToken } = await params;
   const order = await getOrderByGiftToken(giftToken);
   if (!order) notFound();
-  return <GiftReveal giftToken={giftToken} view={giftView(order, await getVideoForOrder(order.id))} />;
+  return <GiftReveal giftToken={giftToken} view={giftView(order, await getVideoForOrder(order.id), await reactionsLive())} />;
 }

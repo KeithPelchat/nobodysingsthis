@@ -130,3 +130,68 @@ CREATE TABLE IF NOT EXISTS videos (
 );
 CREATE INDEX IF NOT EXISTS videos_status_idx ON videos (status);
 CREATE INDEX IF NOT EXISTS videos_pi_idx ON videos (stripe_payment_intent);
+
+-- Reactions and reviews (added Dec 2026, PR C). Safe to re-run. The site works before this runs:
+-- the share pages stay off until the table exists and REACTIONS=1.
+CREATE TABLE IF NOT EXISTS testimonials (
+  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id          uuid NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  kind              text NOT NULL,                 -- review | thank_you | video
+  source            text NOT NULL,                 -- buyer | recipient
+  -- uploading | pending | held | approved | rejected | withdrawn
+  status            text NOT NULL DEFAULT 'pending',
+  rating            int CHECK (rating BETWEEN 1 AND 5),
+  body              text,                          -- up to 600 characters
+  display_name      text,
+  context_line      text,
+  original_path     text,                          -- private: the video with sound, metadata removed
+  poster_path       text,
+  sheet_path        text,                          -- 6 frames, for the safety check and Keith's review
+  seconds           real,
+  bytes             bigint,
+  w                 int,
+  h                 int,
+  safety            jsonb,                         -- the AI frame check
+  held_reason       text,
+  exports           jsonb NOT NULL DEFAULT '{}',
+  rights_ok_at      timestamptz,                   -- "I filmed this, or have permission"
+  people_ok_at      timestamptz,                   -- "everyone recognizable is 18+ and agreed, or I'm the parent"
+  marketing_ok_at   timestamptz,                   -- "may show on the website and social posts"
+  marketing_scope   text,                          -- site_social | site_social_ads
+  minors_present    boolean NOT NULL DEFAULT false,
+  consent_version   text,
+  consent_ip_hash   text,
+  consent_token     text UNIQUE,                   -- the link for people on camera, /consent/<token>
+  subject_consents  jsonb NOT NULL DEFAULT '[]',   -- [{name, signed_at, ip_hash, scope, consent_version, withdrawn_at}]
+  incentivized      boolean NOT NULL DEFAULT false,
+  reward_code       text,
+  reward_stripe_id  text,
+  reward_issued_at  timestamptz,
+  reward_note       text,                          -- why no code was given, as shown to the uploader
+  approved_scope    text,                          -- site | site_social | site_social_ads
+  reviewed_at       timestamptz,
+  reject_reason     text,
+  featured          boolean NOT NULL DEFAULT false,
+  feature_rank      int,
+  withdrawn_at      timestamptz,
+  files_deleted_at  timestamptz,
+  created_at        timestamptz NOT NULL DEFAULT now(),
+  updated_at        timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS testimonials_order_idx ON testimonials (order_id);
+CREATE INDEX IF NOT EXISTS testimonials_status_idx ON testimonials (status);
+-- One free-song reward per order, ever.
+CREATE UNIQUE INDEX IF NOT EXISTS testimonials_one_reward ON testimonials (order_id) WHERE reward_issued_at IS NOT NULL;
+
+-- Where each one was used, so a withdrawal can be honored everywhere.
+CREATE TABLE IF NOT EXISTS testimonial_uses (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  testimonial_id  uuid NOT NULL REFERENCES testimonials(id) ON DELETE CASCADE,
+  used_at         timestamptz NOT NULL DEFAULT now(),
+  "where"         text NOT NULL,                 -- site | instagram | tiktok | youtube | facebook | threads | ad
+  url             text,
+  removed_at      timestamptz
+);
+CREATE INDEX IF NOT EXISTS testimonial_uses_t_idx ON testimonial_uses (testimonial_id);
+
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS share_prompted_at timestamptz;

@@ -1,3 +1,4 @@
+import { reactionsLive } from "@/lib/reactions/db";
 import { getVideoForOrder } from "@/lib/video/db";
 import { z } from "zod";
 import { db, getOrderByToken, getPackForOrder, logEvent, newToken, rateLimit, type Order } from "@/lib/db";
@@ -51,7 +52,7 @@ export async function PUT(req: Request, ctx: RouteContext<"/api/song/[token]/gif
       WHERE id = ${order.id}
       RETURNING *`;
     await logEvent(order.id, order.gift_token ? "gift_updated" : "gift_created", { take });
-    return json(songView(rows[0], await getPackForOrder(rows[0]), await getVideoForOrder(rows[0].id)));
+    return json(songView(rows[0], await getPackForOrder(rows[0]), await getVideoForOrder(rows[0].id), await reactionsLive()));
   } catch (e) {
     return serverError(e, "gift");
   }

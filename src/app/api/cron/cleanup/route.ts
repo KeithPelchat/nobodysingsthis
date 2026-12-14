@@ -5,6 +5,8 @@ import { alertOwner } from "@/lib/email";
 import { checkMusicBudget } from "@/lib/budget";
 import { deleteFiles, deletePrefix } from "@/lib/storage";
 import { videoBlobPaths, videosReady, type Video } from "@/lib/video/db";
+import { testimonialFiles, testimonialsReady, type Testimonial } from "@/lib/reactions/db";
+import { UNCONSENTED_KEEP_DAYS } from "@/lib/reactions/config";
 
 export const maxDuration = 60;
 
@@ -80,6 +82,36 @@ export async function GET(req: Request) {
     if (v.status === "failed") await alertOwner("Photo video stuck while rendering", { video: v.id, admin: "/api/admin/videos" });
   }
 
+  // 3d. Reactions and reviews. Without permission to show it: deleted 30 days after upload. Rejected:
+  //     deleted 30 days later. Withdrawn: files deleted now, the row kept as the record of where it
+  //     was used. An upload never finished: removed after a day. Anything flagged as possible child
+  //     abuse material is kept for the report (see the runbook on /api/admin/reactions).
+  let reactionsDeleted = 0;
+  if (await testimonialsReady()) {
+    const gone = await sql<Testimonial[]>`
+      SELECT * FROM testimonials
+      WHERE (status = 'uploading' AND created_at < now() - interval '1 day')
+         OR (marketing_ok_at IS NULL AND status <> 'uploading' AND created_at < now() - make_interval(days => ${UNCONSENTED_KEEP_DAYS}))
+         OR (status = 'rejected' AND updated_at < now() - make_interval(days => ${UNCONSENTED_KEEP_DAYS}))
+      LIMIT 200`;
+    for (const t of gone) {
+      if (t.safety?.safety === "minor_sexual") continue;
+      await deleteFiles(testimonialFiles(t));
+      await deletePrefix(`reactions/${t.id}/`);
+      await sql`DELETE FROM testimonials WHERE id = ${t.id}`;
+      await logEvent(t.order_id, "testimonial_deleted", { testimonial: t.id, status: t.status });
+      reactionsDeleted++;
+    }
+    const withdrawn = await sql<Testimonial[]>`
+      SELECT * FROM testimonials WHERE status = 'withdrawn' AND files_deleted_at IS NULL LIMIT 200`;
+    for (const t of withdrawn) {
+      if (t.safety?.safety === "minor_sexual") continue;
+      await deleteFiles(testimonialFiles(t));
+      await sql`UPDATE testimonials SET files_deleted_at = now(), original_path = NULL, poster_path = NULL, sheet_path = NULL WHERE id = ${t.id}`;
+      reactionsDeleted++;
+    }
+  }
+
   // 4. Remove abandoned drafts older than 30 days (store only what an order needs).
   const drafts = await sql`DELETE FROM orders WHERE status IN ('draft', 'checkout') AND created_at < now() - interval '30 days'`;
   await sql`DELETE FROM rate_limits WHERE window_start < now() - interval '2 days'`;
@@ -92,6 +124,7 @@ export async function GET(req: Request) {
     draftsDeleted: drafts.count,
     videosDeleted,
     stuckVideos: stuckVideos.length,
+    reactionsDeleted,
     budget,
   });
 }

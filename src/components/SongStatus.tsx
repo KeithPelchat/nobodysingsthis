@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SongView } from "@/lib/songView";
 import LyricsSheet from "./LyricsSheet";
 import GiftBox from "./GiftBox";
+import { ASK_HEADLINE, ASK_REWARD, FILM_TIPS, REWARD_PROMISE } from "@/lib/reactions/copy";
 
 const STAGES = [
   "Payment confirmed 🎉",
@@ -161,6 +162,8 @@ export default function SongStatus({ token, initial }: { token: string; initial:
 
       <GiftBox token={token} view={view} onChange={setView} />
 
+      <ShareBox view={view} />
+
       <VideoBox token={token} view={view} />
 
       <PackNote view={view} />
@@ -261,6 +264,29 @@ function VideoBox({ token, view }: { token: string; view: SongView }) {
         {busy ? "Opening checkout…" : `Make a photo video (${v.price})`}
       </button>
       {msg && <p className="mt-2 text-sm font-semibold text-pink-dark">{msg}</p>}
+    </div>
+  );
+}
+
+/** Reactions and reviews: the "film the reveal" ask, and the way to share one afterwards. */
+function ShareBox({ view }: { view: SongView }) {
+  if (!view.share) return null;
+  return (
+    <div className="mt-6 rounded-2xl border-2 border-dashed border-ink/40 p-4">
+      <p className="font-display text-xl font-bold">🎥 {ASK_HEADLINE}</p>
+      <p className="mt-1">{ASK_REWARD}</p>
+      <details className="mt-2 text-sm">
+        <summary className="cursor-pointer font-semibold text-pink-dark">Filming tips</summary>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          {FILM_TIPS.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+      </details>
+      <a href={view.share.url} className="btn-primary mt-3 w-full">
+        Share a reaction or review
+      </a>
+      <p className="mt-2 text-xs text-muted">{REWARD_PROMISE}</p>
     </div>
   );
 }
