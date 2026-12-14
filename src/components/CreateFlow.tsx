@@ -583,12 +583,14 @@ export default function CreateFlow({
 
       <Section>
         <fieldset data-field="details">
-          <legend className="font-bold">Up to 3 funny details</legend>
-          <p className="text-sm text-muted">The weirder and more specific, the funnier the song.</p>
+          <legend className="font-bold">Up to 3 details</legend>
+          <p className="text-sm text-muted">
+            Funny moments, inside jokes or favorite memories. The more specific, the better the song.
+          </p>
           {[0, 1, 2].map((i) => (
             <div key={i} className="mt-3" data-field={`detail${i}`}>
               <label htmlFor={`detail${i}`} className="sr-only">
-                Funny detail {i + 1}
+                Detail {i + 1}
               </label>
               <textarea
                 id={`detail${i}`}
@@ -600,7 +602,7 @@ export default function CreateFlow({
                   [
                     "e.g. Jumped on the counter and ate the whole Christmas ham",
                     "e.g. Sings in the shower louder than the smoke alarm",
-                    "e.g. Thinks he's a world-class griller but burns every burger",
+                    "e.g. Our beach trip every July, and he still forgets the sunscreen",
                   ][i]
                 }
                 aria-invalid={Boolean(errors[`detail${i}`])}
