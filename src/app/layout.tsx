@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fredoka, Nunito } from "next/font/google";
+import Image from "next/image";
 import Link from "next/link";
 import "./globals.css";
 import { BRAND } from "@/lib/config";
@@ -32,8 +33,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <UtmCapture />
         <header className="w-full">
           <div className="mx-auto max-w-3xl px-4 py-4 flex items-center justify-between">
-            <Link href="/" className="font-display text-xl font-bold tracking-tight">
-              🎤 {BRAND.name}
+            <Link href="/" aria-label={`${BRAND.name} home`} className="block">
+              <Image
+                src="/brand/wordmark.svg"
+                alt={BRAND.name}
+                width={211}
+                height={32}
+                priority
+                unoptimized
+                className="h-7 w-auto sm:h-8"
+              />
             </Link>
             <Link href="/create" className="text-sm font-semibold text-pink-dark underline underline-offset-4">
               Make a song
