@@ -1,6 +1,6 @@
 import { packSongsLeft, type Order, type Pack } from "./db";
 import { BRAND, STYLES, type StyleKey } from "./config";
-import { VIDEO_PRICE_CENTS, videoAddonEnabled } from "./video/config";
+import { clipsEnabled, VIDEO_PRICE_CENTS, videoAddonEnabled } from "./video/config";
 import type { Video } from "./video/db";
 
 export function isExpired(o: Order): boolean {
@@ -21,14 +21,16 @@ export type SongView = {
   /** The song pack this order came from, if any, so the buyer can make the next song. */
   pack: { url: string; left: number; total: number } | null;
   /** Photo video add-on: offer it, or link to the video page once bought. */
-  video: { offer: boolean; price: string; url: string | null; status: string | null } | null;
+  video: { offer: boolean; price: string; url: string | null; status: string | null; clips: boolean } | null;
+  /** Reactions and reviews (REACTIONS=1): where to share one, once the song is delivered. */
+  share: { url: string } | null;
 };
 
 export const giftUrl = (giftToken: string) => `${BRAND.siteUrl}/gift/${giftToken}`;
 export const packUrl = (packToken: string) => `${BRAND.siteUrl}/pack/${packToken}`;
 
 /** What the download page may show. Never includes storage paths. */
-export function songView(o: Order, pack: Pack | null = null, video: Video | null = null): SongView {
+export function songView(o: Order, pack: Pack | null = null, video: Video | null = null, share = false): SongView {
   const expired = isExpired(o);
   let status: SongView["status"];
   if (expired) status = "expired";
@@ -67,14 +69,15 @@ export function songView(o: Order, pack: Pack | null = null, video: Video | null
         : null,
     pack: pack && !pack.voided_at ? { url: packUrl(pack.token), left: packSongsLeft(pack), total: pack.songs_total } : null,
     video: songVideo(o, video, expired),
+    share: share && status === "delivered" && o.takes.length ? { url: `/song/${o.token}/share` } : null,
   };
 }
 
 function songVideo(o: Order, v: Video | null, expired: boolean): SongView["video"] {
   if (!videoAddonEnabled() || expired) return null;
-  if (v && v.status !== "checkout") return { offer: false, price: "", url: `${BRAND.siteUrl}/video/${v.token}`, status: v.status };
+  if (v && v.status !== "checkout") return { offer: false, price: "", url: `${BRAND.siteUrl}/video/${v.token}`, status: v.status, clips: clipsEnabled() };
   if (o.status !== "delivered" || !o.takes.length) return null;
-  return { offer: true, price: `$${(VIDEO_PRICE_CENTS / 100).toFixed(0)}`, url: null, status: null };
+  return { offer: true, price: `$${(VIDEO_PRICE_CENTS / 100).toFixed(0)}`, url: null, status: null, clips: clipsEnabled() };
 }
 
 /** What the RECIPIENT's gift page may show: one chosen take, no buyer details or controls. */
@@ -89,9 +92,11 @@ export type GiftView = {
   expiresAt: string | null;
   /** The photo video, once it is ready. */
   video: { url: string; poster: string | null; download: string } | null;
+  /** Reactions and reviews (REACTIONS=1): the recipient's share page. */
+  share: { url: string } | null;
 };
 
-export function giftView(o: Order, v: Video | null = null): GiftView {
+export function giftView(o: Order, v: Video | null = null, share = false): GiftView {
   const take = o.gift_take ?? 0;
   const status: GiftView["status"] = isExpired(o)
     ? "expired"
@@ -115,5 +120,6 @@ export function giftView(o: Order, v: Video | null = null): GiftView {
             download: `/api/gift/${o.gift_token}/video?download=1`,
           }
         : null,
+    share: share && status === "ready" && o.gift_token ? { url: `/gift/${o.gift_token}/share` } : null,
   };
 }

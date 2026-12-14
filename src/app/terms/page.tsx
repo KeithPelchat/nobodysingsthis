@@ -2,15 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LegalPage from "@/components/LegalPage";
 import { BRAND, managedPayments, TAX_BEHAVIOR } from "@/lib/config";
-import { videoAddonEnabled } from "@/lib/video/config";
+import { CLIP_MAX, CLIP_MAX_SECONDS, clipsEnabled, videoAddonEnabled } from "@/lib/video/config";
+import { reactionsFlag } from "@/lib/reactions/config";
 
 export const metadata: Metadata = { title: "Terms" };
 const OWNER = process.env.NEXT_PUBLIC_LEGAL_NAME || BRAND.name;
 
 export default function Terms() {
   const video = videoAddonEnabled();
+  const clips = clipsEnabled();
+  const reactions = reactionsFlag();
   return (
-    <LegalPage title="Terms of Service" updated={video ? "December 3, 2026" : "December 1, 2026"}>
+    <LegalPage title="Terms of Service" updated={reactions ? "December 15, 2026" : clips ? "December 14, 2026" : video ? "December 3, 2026" : "December 1, 2026"}>
       <p>
         These terms cover your use of {BRAND.name} (&ldquo;we&rdquo;, &ldquo;us&rdquo;), operated by {OWNER}. By
         ordering a song you agree to them.
@@ -25,13 +28,49 @@ export default function Terms() {
         <>
           <h2>Photo videos</h2>
           <p>
-            After your song is ready you can buy a photo video for $29 USD. You upload 8 to 30 photos, approve which photo
-            goes with which part of the song, and we make an MP4 video in phone and TV sizes, usually within about 15
-            minutes. By uploading, you confirm the photos are yours or you have permission to use them, and that none are
-            explicit, violent or hateful. We may hold a video for a person to review, refuse photos that break these
-            rules, and report illegal content to the authorities. You keep the rights you have in your photos; you give us
-            permission to use them only to make and deliver your video, and, only if you tick the separate box, to show the
-            finished video in our own posts and ads. To have a photo or video taken down, email us.
+            After your song is ready you can buy a photo video for $29 USD. You upload 8 to 30 photos
+            {clips
+              ? ` and short videos (up to ${CLIP_MAX} videos; we use the first ${CLIP_MAX_SECONDS} seconds of each, without its sound)`
+              : ""}
+            , approve which {clips ? "photo or video" : "photo"} goes with which part of the song, and we make an MP4
+            video in phone and TV sizes, usually within about 15 minutes. By uploading, you confirm the{" "}
+            {clips ? "photos and videos" : "photos"} are yours or you have permission to use them, and that none are
+            explicit, violent or hateful. We may hold a video for a person to
+            review, refuse uploads that break these rules, and report illegal content to the authorities. You keep the
+            rights you have in your uploads; you give us permission to use them only to make and deliver your video, and,
+            only if you tick the separate box, to show the finished video in our own posts and ads. To have a photo or
+            video taken down, email us.
+          </p>
+        </>
+      )}
+      {reactions && (
+        <>
+          <h2 id="reactions">Reactions and reviews</h2>
+          <p>
+            You can share a reaction video, a written review or, if someone sent you a song, a thank-you note. When you
+            share one, you confirm that you filmed it or the person who did said you could share it, and that everyone
+            who can be recognized in it is 18 or older and agreed, or that you are the parent or guardian of anyone under 18.
+          </p>
+          <p>
+            You keep your rights in what you share. You give us a free, non-exclusive, worldwide license to show it, with
+            the display name you gave, only where you agreed: on our website and in our social media posts, and in our ads
+            only if you ticked that box. We may trim or crop a video, but we never change its meaning or alter it with AI,
+            and we never change the words of a review except to shorten it with &ldquo;&hellip;&rdquo;. Anyone in a video
+            can say yes or no from the link the person who shared it sends them. We only show a video once the people we
+            can recognize in it have agreed, and we keep videos where anyone looks under 18 out of our marketing.
+          </p>
+          <p>
+            We may decline anything that is off-topic, has profanity or slurs, shares private information, is spam, or
+            isn&apos;t about us, and we apply those reasons the same way to good and bad reviews. You, or anyone in a
+            video, can withdraw it at any time from the consent link or by emailing us: we stop any new use and remove it
+            from our website and accounts. We can&apos;t recall copies other people have already shared.
+          </p>
+          <p>
+            <strong>Free-song code.</strong> When you share a reaction video that passes our basic checks (at least 10
+            seconds long, a person can be seen, the required boxes are ticked, and nothing in it is unsafe), we give you a
+            code for one free $29 song. It&apos;s for sharing, not for what anyone says or how they react. There is one
+            code per song order. It can be used once, expires 60 days after we give it, has no cash value, and can&apos;t
+            be combined with another code. Written reviews and thank-you notes don&apos;t get a code.
           </p>
         </>
       )}

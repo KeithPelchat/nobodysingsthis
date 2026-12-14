@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getOrderByToken, getPackForOrder } from "@/lib/db";
+import { markShareAsked, reactionsLive } from "@/lib/reactions/db";
 import { songView } from "@/lib/songView";
 import SongStatus from "@/components/SongStatus";
 
@@ -28,5 +29,8 @@ async function SongLoader({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const order = await getOrderByToken(token);
   if (!order) notFound();
-  return <SongStatus token={token} initial={songView(order, await getPackForOrder(order), await getVideoForOrder(order.id))} />;
+  const share = await reactionsLive();
+  const view = songView(order, await getPackForOrder(order), await getVideoForOrder(order.id), share);
+  if (view.share && !order.share_prompted_at) await markShareAsked(order.id, "song_page");
+  return <SongStatus token={token} initial={view} />;
 }

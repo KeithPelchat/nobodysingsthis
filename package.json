@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "node scripts/migrate.mjs",
     "test:e2e": "node scripts/e2e.mjs",
-    "test:e2e-video": "node scripts/e2e-video.mjs"
+    "test:e2e-video": "node scripts/e2e-video.mjs",
+    "test:e2e-reactions": "node scripts/e2e-reactions.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",

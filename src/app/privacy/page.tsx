@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import LegalPage from "@/components/LegalPage";
 import { BRAND, managedPayments } from "@/lib/config";
-import { videoAddonEnabled } from "@/lib/video/config";
+import { clipsEnabled, videoAddonEnabled } from "@/lib/video/config";
+import { reactionsFlag } from "@/lib/reactions/config";
 
 export const metadata: Metadata = { title: "Privacy" };
 
 export default function Privacy() {
   const video = videoAddonEnabled();
+  const clips = clipsEnabled();
+  const reactions = reactionsFlag();
   return (
-    <LegalPage title="Privacy Policy" updated={video ? "December 3, 2026" : "December 1, 2026"}>
+    <LegalPage title="Privacy Policy" updated={reactions ? "December 15, 2026" : clips ? "December 14, 2026" : video ? "December 3, 2026" : "December 1, 2026"}>
       <p>We keep this short because we collect very little.</p>
       <h2>What we collect</h2>
       <ul>
@@ -17,8 +20,16 @@ export default function Privacy() {
         <li>The lyrics and the song files we make for you.</li>
         {video && (
           <li>
-            If you buy a photo video: the photos you upload and the video we make from them. We shrink each photo and
-            remove its hidden details (such as location) when you upload it.
+            {clips
+              ? "If you buy a photo video: the photos and short videos you upload and the video we make from them. We shrink each photo and remove its hidden details (such as location) when you upload it. From each video you upload we keep only the first few seconds, without its sound or hidden details, and delete the original."
+              : "If you buy a photo video: the photos you upload and the video we make from them. We shrink each photo and remove its hidden details (such as location) when you upload it."}
+          </li>
+        )}
+        {reactions && (
+          <li>
+            If you share a reaction or review: the video (with its sound), your rating and words, the display name and
+            occasion you give, the boxes you tick, and the names of people who sign the consent link. We remove a
+            video&apos;s location and other hidden details when you upload it.
           </li>
         )}
         <li>Which ad or post brought you here (campaign tags in the link), so we know which videos work.</li>
@@ -33,15 +44,21 @@ export default function Privacy() {
         To make and deliver your song, answer support requests, prevent abuse and keep basic business records. We also
         review what people type into the form next to the lyrics we wrote, ourselves, to make our songs better.
         {video
-          ? " For photo videos, an AI model checks each photo for safety and quality and finds where the main subject is, so we can frame it. We never identify who is in a photo or build face templates. We use your video in our own posts or ads only if you tick the separate box that allows it."
+          ? ` For photo videos, an AI model checks each photo${clips ? ", and a few frames from each uploaded video," : ""} for safety and quality and finds where the main subject is, so we can frame it. We never identify who is in a photo or build face templates. We use your video in our own posts or ads only if you tick the separate box that allows it.`
+          : ""}
+        {reactions
+          ? " For reaction videos, an AI model looks at a few frames to check the video is safe to show, whether a person is in it, and whether anyone looks under 18. It never identifies who is in a video or builds face templates. We show reactions and reviews only where you, and the people in them, agreed."
           : ""} We
         don&apos;t sell your data, and we don&apos;t put your details into advertising or analytics tools.
       </p>
       <h2>Who processes it</h2>
       <ul>
-        <li>Anthropic (Claude) writes and checks the lyrics{video ? ", and checks and arranges video photos" : ""}.</li>
+        <li>
+          Anthropic (Claude) writes and checks the lyrics{video ? ", and checks and arranges video photos" : ""}
+          {reactions ? ", and checks reaction videos and reviews" : ""}.
+        </li>
         <li>ElevenLabs produces the music.</li>
-        <li>Stripe handles payment.</li>
+        <li>Stripe handles payment{reactions ? " and makes free-song codes" : ""}.</li>
         <li>Resend sends our emails.</li>
         <li>Vercel and Neon host the site, files and order records{video ? ". Vercel also makes the photo videos" : ""}.</li>
       </ul>
@@ -51,12 +68,15 @@ export default function Privacy() {
         {video
           ? "Photos and photo videos are deleted with the song: 30 days after the song or the video was delivered, whichever is later. "
           : ""}
+        {reactions
+          ? "Reactions, reviews and thank-you notes you didn't allow us to show are deleted 30 days after you share them. Ones you allowed us to show are kept until you, or someone in the video, withdraws; then we delete the video and keep only a note of where we had used it. "
+          : ""}
         Unpaid drafts are deleted after 30 days. Paid order records are
         kept as long as we need them for accounting and tax.
       </p>
       <h2>Your choices</h2>
       <p>
-        Email <a href={`mailto:${BRAND.supportEmail}`}>{BRAND.supportEmail}</a> to see or delete your data. Please don&apos;t
+        Email <a href={`mailto:${BRAND.supportEmail}`}>{BRAND.supportEmail}</a> to see or delete your data{reactions ? ", or to withdraw a reaction or review (people in a video can also withdraw from their consent link)" : ""}. Please don&apos;t
         submit sensitive information about anyone.
       </p>
     </LegalPage>

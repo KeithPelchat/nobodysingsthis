@@ -31,7 +31,7 @@ function ffmpegBin(): string {
   return bin;
 }
 
-function run(args: string[], timeoutMs = 240_000): Promise<{ code: number; stderr: string }> {
+export function run(args: string[], timeoutMs = 240_000): Promise<{ code: number; stderr: string }> {
   return new Promise((resolve, reject) => {
     const p = spawn(ffmpegBin(), args, { stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";
@@ -65,7 +65,7 @@ export function parseProbe(stderr: string): ClipProbe {
 const SCALE =
   "scale=w='if(gte(iw,ih),min(1920,iw),-2)':h='if(gte(iw,ih),-2,min(1920,ih))',scale=trunc(iw/2)*2:trunc(ih/2)*2";
 /** HDR (HLG or PQ) to normal colours, so iPhone clips don't look grey and washed out. */
-const TONEMAP =
+export const TONEMAP =
   "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv";
 
 /** Turn an uploaded original into the files the video uses. Throws ClipRejected for bad files. */

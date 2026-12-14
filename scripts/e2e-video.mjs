@@ -110,7 +110,7 @@ let v;
   const b = await sendEvent("checkout.session.completed", videoSession(v));
   v = await video(A.id);
   check("V5", "Exact $29 payment unlocks; a replayed webhook is harmless", a === 200 && b === 200 && v.status === "paid" && (await events(A.id, "video_paid")) === 1);
-  const mail = outbox().filter((m) => /Add your photos for Biscuit/.test(m.subject));
+  const mail = outbox().filter((m) => /Add your photos (and videos )?for Biscuit/.test(m.subject));
   check("V6", "Buyer gets the upload-link email once", mail.length === 1 && mail[0].text.includes(`/video/${v.token}`));
   const again = await post(`/api/song/${A.token}/video/checkout`);
   check("V7", "A second checkout for the same song goes to the existing video page", again.data?.url?.endsWith(`/video/${v.token}`));
