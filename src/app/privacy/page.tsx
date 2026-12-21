@@ -11,7 +11,7 @@ export default function Privacy() {
   const clips = clipsEnabled();
   const reactions = reactionsFlag();
   return (
-    <LegalPage title="Privacy Policy" updated={reactions ? "December 15, 2026" : clips ? "December 14, 2026" : video ? "December 3, 2026" : "December 1, 2026"}>
+    <LegalPage title="Privacy Policy" updated="December 21, 2026">
       <p>We keep this short because we collect very little.</p>
       <h2>What we collect</h2>
       <ul>
@@ -34,6 +34,11 @@ export default function Privacy() {
         )}
         <li>Which ad or post brought you here (campaign tags in the link), so we know which videos work.</li>
         <li>
+          Anonymous visit counts: which pages are viewed, the site that sent you, and your country, device and browser
+          type. Vercel Web Analytics counts these without cookies and without identifying you, and we strip private song
+          and gift links before anything is counted.
+        </li>
+        <li>
           {managedPayments()
             ? "Payment details and your billing address (needed for sales tax) are collected by Stripe and Link, not us. We receive only payment status and amount."
             : "Payment details are collected by Stripe, not us. We receive only payment status and amount."}
@@ -49,7 +54,8 @@ export default function Privacy() {
         {reactions
           ? " For reaction videos, an AI model looks at a few frames to check the video is safe to show, whether a person is in it, and whether anyone looks under 18. It never identifies who is in a video or builds face templates. We show reactions and reviews only where you, and the people in them, agreed."
           : ""} We
-        don&apos;t sell your data, and we don&apos;t put your details into advertising or analytics tools.
+        don&apos;t sell your data, and we don&apos;t put your details into advertising or analytics tools. Visit counts
+        never include what you type or your email.
       </p>
       <h2>Who processes it</h2>
       <ul>
@@ -60,7 +66,7 @@ export default function Privacy() {
         <li>ElevenLabs produces the music.</li>
         <li>Stripe handles payment{reactions ? " and makes free-song codes" : ""}.</li>
         <li>Resend sends our emails.</li>
-        <li>Vercel and Neon host the site, files and order records{video ? ". Vercel also makes the photo videos" : ""}.</li>
+        <li>Vercel and Neon host the site, files and order records{video ? ". Vercel also makes the photo videos" : ""}. Vercel also counts visits.</li>
       </ul>
       <h2>How long we keep it</h2>
       <p>
