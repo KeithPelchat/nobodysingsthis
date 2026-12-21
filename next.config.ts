@@ -18,6 +18,14 @@ const nextConfig: NextConfig = {
   // Keep ffmpeg-static as a normal Node require so it finds its binary next to itself.
   serverExternalPackages: ["ffmpeg-static"],
   partialPrefetching: true,
+  // Pages opened by a secret link (and /create, which can carry a draft token) send only
+  // our origin as the referrer, never the full URL, so the token can't reach visit counting
+  // or another site.
+  headers() {
+    return ["/song/:path*", "/gift/:path*", "/video/:path*", "/pack/:path*", "/consent/:path*", "/create"].map(
+      (source) => ({ source, headers: [{ key: "Referrer-Policy", value: "strict-origin" }] }),
+    );
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import "./globals.css";
 import { BRAND } from "@/lib/config";
 import UtmCapture from "@/components/UtmCapture";
+import SiteAnalytics from "@/components/SiteAnalytics";
 
 const display = Fredoka({ variable: "--font-display-face", subsets: ["latin"], weight: ["600", "700"] });
 const body = Nunito({ variable: "--font-body", subsets: ["latin"] });
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${display.variable} ${body.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         <UtmCapture />
+        <SiteAnalytics />
         <header className="w-full">
           <div className="mx-auto max-w-3xl px-4 py-4 flex items-center justify-between">
             <Link href="/" aria-label={`${BRAND.name} home`} className="block">
